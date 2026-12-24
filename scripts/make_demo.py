@@ -40,6 +40,21 @@ def fixture(root):
     rows.sort(key=lambda x:x["endTime"])
     write(account,"StreamingHistory_music_0.json",rows[:len(rows)//2])
     write(account,"StreamingHistory_music_1.json",rows[len(rows)//2:])
+    # Extended export: independent fake account history spanning three calendar years.
+    # Standard rows overlap 2025 on purpose. One later standard row must remain separate.
+    long=root/"Spotify Extended Streaming History";long.mkdir()
+    lookup={(a,t):u for a,t,u in tracks}; total_extended=0
+    for year,stride in ((2023,3),(2024,2),(2025,1)):
+        extended_rows=[]
+        for i,item in enumerate(rows):
+            if i%stride:continue
+            end=datetime.strptime(item["endTime"],"%Y-%m-%d %H:%M").replace(year=year)
+            extended_rows.append({"ts":end.isoformat()+"Z","ms_played":item["msPlayed"],"master_metadata_track_name":item["trackName"],"master_metadata_album_artist_name":item["artistName"],"spotify_track_uri":lookup[(item["artistName"],item["trackName"])],"skipped":i%9==0,"shuffle":i%6==0,"offline":i%20==0,"incognito_mode":False,"reason_start":"clickrow" if i%7==0 else "trackdone","reason_end":"fwdbtn" if i%9==0 else "trackdone"})
+        write(long,"Streaming_History_Audio_"+str(year)+".json",extended_rows)
+        total_extended+=len(extended_rows)
+    # Add a new standard-only observation after the long-history cutoff.
+    rows.append({"artistName":tracks[0][0],"trackName":tracks[0][1],"endTime":"2025-12-04 12:00","msPlayed":142000})
+    write(account,"StreamingHistory_music_1.json",rows[(len(rows)-1)//2:])
     write(account,"Wrapped2025.json",{"topGenres":{"topGenres":["ambient","dream pop","instrumental","minimal techno","synthwave"],"totalNumGenres":87},"party":{"weightedMsAvgTempo":112.4}})
     all_technical={name:[] for name in SOURCES}
     tech_date=lambda i:(base+timedelta(days=i%300,hours=i%24)).isoformat()+"Z"
@@ -55,7 +70,7 @@ def fixture(root):
     write(tech,"DJTrackServed.json",[{"timestamp_utc":tech_date(i),"message_track_uri":tracks[(i+7)%len(tracks)][2]} for i in range(90)])
     write(tech,"ReleaseRadarServedRecs.json",[{"timestamp_utc":tech_date(i),"message_track_uris":[tracks[(i+j+33)%len(tracks)][2] for j in range(12)]} for i in range(18)])
     write(tech,"CoreAutoplayLoadingResults.json",[])
-    return len(rows)
+    return total_extended
 
 def main():
     edge=Path(os.environ.get("ProgramFiles(x86)",r"C:\Program Files (x86)"))/"Microsoft/Edge/Application/msedge.exe"
@@ -67,10 +82,10 @@ def main():
         report=sample/"synthetic.html"
         report.write_text(render(sample,profile="DEMO / 合成サンプル（個人データなし）"),encoding="utf-8")
         embedded=json.loads(report.read_text("utf-8").split('<script id="dataset" type="application/json">',1)[1].split("</script>",1)[0])
-        assert embedded["listen"]["quality"]["raw"]==count and "genreReference" not in embedded and "genreReferences" not in embedded
+        assert embedded["listen"]["quality"]["raw"]==count and embedded["listen"]["source"]["primary"]=="extended" and embedded["listen"]["source"]["standard"]["outside"]["rows"]==1 and "genreReference" not in embedded and "genreReferences" not in embedded
         with sync_playwright() as pw:
             browser=pw.chromium.launch(executable_path=str(edge),headless=True,args=["--disable-background-networking","--disable-sync","--no-first-run"])
-            ctx=browser.new_context(offline=True,viewport={"width":1280,"height":900},device_scale_factor=1)
+            ctx=browser.new_context(offline=True,viewport={"width":1280,"height":1000},device_scale_factor=1)
             page=ctx.new_page();errors=[];outside=[]
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.on("request",lambda r:outside.append(r.url) if not r.url.startswith(("file:","data:","about:")) else None)

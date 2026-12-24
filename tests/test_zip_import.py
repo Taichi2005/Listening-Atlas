@@ -48,7 +48,9 @@ class ImportTests(unittest.TestCase):
         r = zi.import_zips([t,a], self.out)
         self.assertEqual(original, [p.read_bytes() for p in (a,t)])
         self.assertTrue(r["account"] and r["technical"])
-        self.assertEqual({"account": 5, "technical": 3}, r["counts"])
+        self.assertFalse(r["extended"])
+        self.assertEqual([], list((self.out/zi.EXTENDED).iterdir()))
+        self.assertEqual({"account": 5, "technical": 3, "extended": 0}, r["counts"])
         self.assertTrue(r["warnings"])
         self.assertEqual(6, len(r["technical_inventory"]))
         self.assertEqual(2, sum(n.startswith("OtherFamily00001_") for n in r["technical_inventory"]))
@@ -176,10 +178,196 @@ class ImportTests(unittest.TestCase):
         self.assertEqual(b"keep", marker.read_bytes())
         self.assertEqual([marker], list(self.out.iterdir()))
 
+    @staticmethod
+    def audio():
+        return [{
+            "ts": "2020-01-01T12:34:56Z", "ms_played": 25000,
+            "master_metadata_track_name": "Fixture track",
+            "master_metadata_album_artist_name": "Fixture artist",
+            "spotify_track_uri": "spotify:track:fixture",
+            "ip_addr": "private-value", "username": "private-value",
+            "platform": "test-platform",
+        }]
+
+    def test_extended_only_split_utf8_and_excluded_video(self):
+        root = "wrap/" + zi.EXTENDED + "/"
+        data = b"\xef\xbb\xbf" + json.dumps(self.audio()).encode("utf-8")
+        stub = zipfile.ZipInfo(root)
+        stub.create_system = 0
+        stub.external_attr = 0x10
+        stub.compress_type = zipfile.ZIP_DEFLATED
+        entries = [
+            (stub, b"12345678901"),
+            (root + "Streaming_History_Audio_2020.json", data),
+            (root + "STREAMING_HISTORY_AUDIO_2020_01.JSON", self.audio()),
+            (root + "Streaming_History_Audio_2026_0.json", []),
+            (root + "Streaming_History_Video_2020.json", b"\xff ignored private-value"),
+            (root + "ReadMeFirst.pdf", b"\xff private-value"),
+        ]
+        p = self.pack("extended-private-filename", entries)
+        original = p.read_bytes()
+        opened = []
+        zopen = zipfile.ZipFile.open
+
+        def only_selected(self, info, *args, **kwargs):
+            opened.append(info.filename)
+            if not zi._extended(info.filename.rsplit("/", 1)[-1])[0] == "audio":
+                raise AssertionError("Opened excluded member")
+            return zopen(self, info, *args, **kwargs)
+
+        with patch.object(zipfile.ZipFile, "open", new=only_selected):
+            r = zi.import_zips([p], self.out)
+        self.assertFalse(r["account"] or r["technical"])
+        self.assertTrue(r["extended"])
+        self.assertEqual({"account": 0, "technical": 0, "extended": 3}, r["counts"])
+        self.assertEqual(1, r["extended_video_files"])
+        self.assertEqual([], r["technical_inventory"])
+        self.assertEqual(3, len(opened))
+        self.assertEqual(data, (self.out/zi.EXTENDED/"Streaming_History_Audio_2020.json").read_bytes())
+        self.assertEqual({
+            "Streaming_History_Audio_2020.json", "Streaming_History_Audio_2020_1.json",
+            "Streaming_History_Audio_2026_0.json",
+        }, {f.name for f in (self.out/zi.EXTENDED).iterdir()})
+        self.assertEqual(original, p.read_bytes())
+        self.assertNotIn("private-", str(r))
+
+    def test_three_zips_separate(self):
+        a = self.pack("a", [("StreamingHistory_music_0.json", []), ("YourLibrary.json", {})])
+        t = self.pack("t", [("RawCoreStream.json", [])])
+        e = self.pack("e", [("Streaming_History_Audio_2020.json", self.audio())])
+        r = zi.import_zips([e, t, a], self.out)
+        self.assertTrue(r["account"] and r["technical"] and r["extended"])
+        self.assertEqual({"account": 2, "technical": 1, "extended": 1}, r["counts"])
+        self.assertEqual(["RawCoreStream.json"], r["technical_inventory"])
+        self.assertTrue(r["warnings"])  # account identity remains unverified
+        self.assertFalse(any((self.out/zi.ACCOUNT).glob("Streaming_History*")))
+        self.assertFalse(any((self.out/zi.EXTENDED).glob("StreamingHistory*")))
+
+    def test_flat_bundle_all_three(self):
+        p = self.pack("combined", [
+            ("StreamingHistory_music_0.json", []), ("RawCoreStream.json", []),
+            ("Streaming_History_Audio_2020_1.json", self.audio()),
+            ("Streaming_History_Video_2020_1.json", b"ignored"),
+            ("private-filename.json", {}),
+        ])
+        r = zi.import_zips([p], self.out)
+        self.assertTrue(all(r[k] for k in zi.FOLDERS))
+        self.assertEqual(["RawCoreStream.json"], r["technical_inventory"])
+        self.assertEqual(1, r["extended_video_files"])
+
+    def test_extended_duplicate_sources_and_aliases(self):
+        e = self.pack("first", [("Streaming_History_Audio_2020.json", [])])
+        self.reject([e, self.pack("second", [("Streaming_History_Audio_2021.json", [])])])
+        self.reject([self.pack("many", [
+            ("a/Streaming_History_Audio_2020.json", []),
+            ("b/Streaming_History_Audio_2021.json", []),
+        ])])
+        self.reject([self.pack("alias", [
+            ("Streaming_History_Audio_2020_1.json", []),
+            ("Streaming_History_Audio_2020_01.json", []),
+        ])])
+        self.reject([self.pack("zero", [
+            ("Streaming_History_Audio_2020.json", []),
+            ("Streaming_History_Audio_2020_0.json", []),
+        ])])
+
+    def test_extended_year_range_names(self):
+        p = self.pack("range", [
+            ("Streaming_History_Audio_2012-2016_007.json", self.audio()),
+            ("streaming_history_audio_2012-2016_8.JSON", self.audio()),
+            ("Streaming_History_Audio_2019-2019_001.json", []),
+            ("Streaming_History_Audio_2026.json", []),
+            ("Streaming_History_Video_2012-2016_9.json", b"\xff not opened private-value"),
+        ])
+        result = zi.import_zips([p], self.out)
+        self.assertTrue(result["extended"])
+        self.assertEqual(4, result["counts"]["extended"])
+        self.assertEqual(1, result["extended_video_files"])
+        self.assertEqual({
+            "Streaming_History_Audio_2012-2016_7.json",
+            "Streaming_History_Audio_2012-2016_8.json",
+            "Streaming_History_Audio_2019_1.json",
+            "Streaming_History_Audio_2026.json",
+        }, {f.name for f in (self.out/zi.EXTENDED).iterdir()})
+        self.assertNotIn("private-", str(result))
+
+    def test_extended_invalid_year_range(self):
+        for i, name in enumerate((
+            "Streaming_History_Audio_2026-2020_0.json",
+            "Streaming_History_Video_2026-2020_1.json",
+            "Streaming_History_Audio_0000-2020_0.json",
+            "Streaming_History_Audio_0000.json",
+        )):
+            self.reject([self.pack("bad-range"+str(i), [
+                ("Streaming_History_Audio_2025_9.json", self.audio()), (name, []),
+            ])])
+
+    def test_extended_range_alias_collisions(self):
+        pairs = [
+            ("Streaming_History_Audio_2012-2016_1.json", "Streaming_History_Audio_2012-2016_01.json"),
+            ("Streaming_History_Audio_2012-2016.json", "Streaming_History_Audio_2012-2016_00.json"),
+            ("Streaming_History_Audio_2012-2012_1.json", "Streaming_History_Audio_2012_1.json"),
+            ("Streaming_History_Audio_2012-2012.json", "Streaming_History_Audio_2012_0.json"),
+            ("Streaming_History_Video_2012-2016_1.json", "Streaming_History_Video_2012-2016_01.json"),
+            ("Streaming_History_Video_2012-2012.json", "Streaming_History_Video_2012_0.json"),
+        ]
+        for i, pair in enumerate(pairs):
+            self.reject([self.pack("range-alias"+str(i), [
+                ("Streaming_History_Audio_2026.json", self.audio()),
+                (pair[0], []), (pair[1], []),
+            ])])
+
+    def test_extended_wrong_kind_and_video_only(self):
+        self.reject([self.pack("wrong-kind", [(zi.TECH+"/Streaming_History_Audio_2020.json", [])])])
+        self.reject([self.pack("wrong-kind2", [(zi.EXTENDED+"/YourLibrary.json", {})])])
+        self.reject([self.pack("video", [("Streaming_History_Video_2020.json", [])])])
+
+    def test_extended_bad_json_rolls_back_all(self):
+        a = self.pack("account", [("YourLibrary.json",{})])
+        for i, bad in enumerate((b"\xff", b"[{", {"ts": "bad"}, [{"endTime": "old", "msPlayed": 1}])):
+            e = self.pack("bad"+str(i), [
+                ("Streaming_History_Audio_2020.json", self.audio()),
+                ("Streaming_History_Audio_2021.json", bad),
+            ])
+            self.reject([a,e])
+        e = self.pack("valid", [("Streaming_History_Audio_2020.json", self.audio())])
+        r = zi.import_zips([e], self.out)
+        self.assertFalse(r["account"])
+        self.assertEqual([], list((self.out/zi.ACCOUNT).iterdir()))
+
+    def test_extended_independent_budgets(self):
+        entries = [(f"Streaming_History_Audio_{yr}.json", []) for yr in range(2020,2022)]
+        p = self.pack("ext", entries)
+        with patch.object(zi, "MAX_EXTENDED_TOTAL", 3):
+            self.reject([p])
+        with patch.object(zi, "MAX_EXTENDED_STRUCTURAL_TOTAL", 1):
+            self.reject([p])
+        with patch.object(zi, "MAX_TOTAL", 1), patch.object(zi,"MAX_STRUCTURAL_TOTAL",1):
+            r=zi.import_zips([p], self.out)
+        self.assertEqual(2,r["counts"]["extended"])
+
+    def test_official_stub_metadata_exception_is_narrow(self):
+        info = zipfile.ZipInfo(zi.EXTENDED+"/")
+        info.create_system = 0
+        info.external_attr = 0
+        info.file_size = 11
+        info.compress_size = 13
+        info.compress_type = zipfile.ZIP_DEFLATED
+        info.flag_bits = 2056
+        self.assertTrue(zi._parts(info)[1])
+        for attr, value in [
+            ("file_size", 12), ("compress_size", 14), ("compress_type", zipfile.ZIP_STORED),
+            ("external_attr", stat.S_IFLNK << 16), ("external_attr", 0x400), ("create_system",3),
+            ("flag_bits", 2057), ("orig_filename", "unrelated/"), ("orig_filename", "../"+zi.EXTENDED+"/"),
+        ]:
+            with self.subTest(attr=attr, value=value), patch.object(info, attr, value):
+                with self.assertRaises(zi.ImportZipError):
+                    zi._parts(info)
+
     def test_bad_selection(self):
         self.reject([])
         self.reject([self.base/"missing.zip"])
-        self.reject([self.base/"1.zip"]*3)
+        self.reject([self.base/"1.zip"]*4)
 
 
 if __name__ == "__main__":

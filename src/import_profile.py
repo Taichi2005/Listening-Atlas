@@ -23,22 +23,25 @@ def create_profile(paths, destination):
         work=Path(td)
         source=work/"input";source.mkdir()
         manifest=import_zips([Path(p) for p in paths],source)
-        if not isinstance(manifest,dict) or not (manifest.get("account") or manifest.get("technical")):
+        if not isinstance(manifest,dict) or not any(manifest.get(k) for k in ("account","technical","extended")):
             raise ValueError("No supported account or technical exports")
-        for name in ("Spotify Account Data","Spotify Technical Log Information"):
+        for name in ("Spotify Account Data","Spotify Technical Log Information","Spotify Extended Streaming History"):
             (source/name).mkdir(exist_ok=True)
-        label=("アカウント情報ZIP＋技術ログZIP" if manifest.get("account") and manifest.get("technical") else "アカウント情報ZIPのみ" if manifest.get("account") else "技術ログZIPのみ")
+        kinds=[k for k in ("account","technical","extended") if manifest.get(k)]
+        kind="both" if kinds==["account","technical"] else "+".join(kinds)
+        names={"account":"アカウント情報","technical":"技術ログ","extended":"長期ストリーミング履歴"}
+        label="＋".join(names[k] for k in ("account","extended","technical") if k in kinds)+" ZIP"
         page=render(source,inventory=manifest.get("technical_inventory"),profile={"label":label,"warnings":manifest.get("warnings",[])})
         result=work/"finished"; result.mkdir()
         (result/"dashboard.html").write_text(page,encoding="utf-8")
         # No account identifiers, original filenames, source paths, raw logs, or ZIP contents retained in a profile.
-        (result/"kind.txt").write_text(("both" if manifest.get("account") and manifest.get("technical") else "account" if manifest.get("account") else "technical"),encoding="ascii")
+        (result/"kind.txt").write_text(kind,encoding="ascii")
         os.replace(result,destination)
     return manifest
 
 def main():
-    if len(sys.argv) not in (3,4):
-        print("アカウント情報・技術ログのZIPは最大2つ選択してください。");return 2
+    if len(sys.argv) not in (3,4,5):
+        print("アカウント情報・長期ストリーミング履歴・技術ログのZIPは最大3つ選択してください。");return 2
     try:
         result=create_profile(sys.argv[2:],sys.argv[1])
         # Print safe fixed status only. An untrusted malformed ZIP must not echo paths or sensitive fields.

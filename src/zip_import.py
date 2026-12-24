@@ -25,14 +25,17 @@ from technical import INVENTORY_GROUPS, SOURCES
 
 ACCOUNT = "Spotify Account Data"
 TECH = "Spotify Technical Log Information"
-FOLDERS = {"account": ACCOUNT, "technical": TECH}
+EXTENDED = "Spotify Extended Streaming History"
+FOLDERS = {"account": ACCOUNT, "technical": TECH, "extended": EXTENDED}
 MIB = 1024 * 1024
 MAX_ZIP = 8 * 1024 * MIB      # physical input per ZIP; ZIP64 supported
 MAX_ENTRIES = 8192            # total members (including ignored files)
 MAX_CENTRAL = 4 * MIB         # before Python allocates ZipInfo objects
 MAX_FILE = 96 * MIB           # one document is parsed at a time
-MAX_TOTAL = 192 * MIB         # selected uncompressed JSON across the pair
-MAX_STRUCTURAL_TOTAL = 10_000_000 # across all selected JSON
+MAX_TOTAL = 192 * MIB         # old account + technical combined limit, unchanged
+MAX_EXTENDED_TOTAL = 256 * MIB # multi-year audio only, separate from old budget
+MAX_STRUCTURAL_TOTAL = 10_000_000 # old account + technical combined, unchanged
+MAX_EXTENDED_STRUCTURAL_TOTAL = 15_000_000 # maximum audio structure across its parts
 MAX_STRUCTURAL = 3_000_000    # conservative count before allocating Python containers
 MAX_RATIO = 500               # only selected JSON, and only above 1 MiB
 CHUNK = 256 * 1024
@@ -71,9 +74,18 @@ def _parts(info):
         fail("ZIP内のフォルダー名が長すぎます。")
     _clean(parts)
     mode = stat.S_IFMT(info.external_attr >> 16)
+    # Spotify's current DOS-origin export writes a tiny 11-byte DEFLATE
+    # placeholder for its named top directory, rather than a payload-free entry.
+    # Ignore this exact metadata convention, never open/extract the placeholder.
+    spotify_stub = (
+        directory and parts[-1].casefold() in LABELS and info.create_system == 0
+        and info.external_attr in (0, 0x10) and info.file_size == 11
+        and info.compress_size == 13 and info.compress_type == zipfile.ZIP_DEFLATED
+        and not (info.flag_bits & ~0x808)
+    )
     if (mode not in (0, stat.S_IFREG, stat.S_IFDIR) or info.external_attr & 0x400
             or (mode == stat.S_IFDIR or info.external_attr & 0x10) and not directory
-            or mode == stat.S_IFREG and directory or directory and info.file_size != 0):
+            or mode == stat.S_IFREG and directory or directory and info.file_size != 0 and not spotify_stub):
         fail("特殊なファイルを含むZIPは読み込めません。")
     if info.flag_bits & (1 | 0x40 | 0x2000):
         fail("暗号化されたZIPは読み込めません。")
@@ -109,6 +121,29 @@ def _account(name):
         if m:
             return family + (m[1] if family == "Wrapped" else str(int(m[1]))) + ".json"
     return None
+
+
+def _extended(name):
+    # Canonical names are fixed: no raw ZIP basename can leak through.
+    # Keep unsuffixed official names; normalize numbered aliases for collision checks.
+    m = re.fullmatch(r"streaming_history_(audio|video)_([0-9]{4})(?:-([0-9]{4}))?(?:_([0-9]{1,8}))?\.json",
+                     name, re.I | re.ASCII)
+    if not m:
+        return None, None
+    start, end = m[2], m[3] or m[2]
+    if int(start) < 1 or int(start) > int(end):
+        fail("長期履歴のファイル名の年範囲が不正です。")
+    # A same-year range names the same partition as a single year.
+    period = start if start == end else start + "-" + end
+    suffix = "_" + str(int(m[4])) if m[4] else ""
+    family = m[1].lower()
+    return family, "Streaming_History_" + family.title() + "_" + period + suffix + ".json"
+
+
+def _extended_key(name):
+    # Both unsuffixed and _0 name the first partition of the exact same period.
+    # This runs on the canonical name only, with leading-zero aliases already removed.
+    return re.sub(r"_0\.json$", ".json", name)
 
 
 def _tech(name):
@@ -168,6 +203,8 @@ class Member:
     name: str
     label: str | None
     account: str | None
+    extended: str | None
+    video: str | None
     family: str | None
     tech_name: str | None
     info: zipfile.ZipInfo
@@ -175,7 +212,7 @@ class Member:
 
 def _scan(z):
     tree, explicit, members = {}, set(), []
-    anchors = {"account": set(), "technical": set()}
+    anchors = {k: set() for k in FOLDERS}
     for info in z.infolist():
         parts, directory = _parts(info)
         _register(tree, explicit, parts, directory)
@@ -189,31 +226,39 @@ def _scan(z):
         label = next(iter(labels), None)
         parent, name = parts[:-1], parts[-1]
         a, (f, t) = _account(name), _tech(name)
-        if a and label == "technical" or f in TECH_READ and label == "account":
+        medium, ext_name = _extended(name)
+        if (label is not None and (a and label != "account"
+                                   or f in TECH_READ and label != "technical"
+                                   or medium and label != "extended")):
             fail("ZIP内のフォルダー名とデータの種類が一致しません。")
         if a:
             anchors["account"].add(parent)
         if f in TECH_READ or f and label == "technical":
             anchors["technical"].add(parent)
-        members.append(Member(parent, name, label, a, f, t, info))
+        if medium == "audio":
+            anchors["extended"].add(parent)
+        members.append(Member(parent, name, label, a,
+                              ext_name if medium == "audio" else None,
+                              ext_name if medium == "video" else None, f, t, info))
     if any(len(v) > 1 for v in anchors.values()):
         fail("同じ種類のデータが複数のフォルダーにあります。1人分の公式ZIPを選んでください。")
     kinds = {k for k, paths in anchors.items() if paths}
     if not kinds:
-        fail("Spotifyのアカウントデータまたは技術ログを識別できません。対象の公式ZIPを選んでください。")
+        fail("Spotifyのアカウントデータ・技術ログ・長期Audio履歴を識別できません。対象の公式ZIPを選んでください。")
     return members, anchors, kinds
 
 
-def _budget(info, total):
+def _budget(info, total, extended=False):
     if info.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
         fail("対応していない圧縮形式です。公式のZIPを選んでください。")
-    if info.file_size > MAX_FILE or info.file_size + total > MAX_TOTAL:
-        fail("対象JSONの容量が安全上限（1ファイル96 MiB・合計192 MiB）を超えています。")
+    limit = MAX_EXTENDED_TOTAL if extended else MAX_TOTAL
+    if info.file_size > MAX_FILE or info.file_size + total > limit:
+        fail("対象JSONの容量が安全上限（1ファイル96 MiB・長期256 MiB・その他合計192 MiB）を超えています。")
     if info.file_size > MIB and info.file_size > MAX_RATIO * max(1, info.compress_size):
         fail("対象JSONの圧縮率が安全上限を超えています。")
 
 
-def _copy(z, info, dst, prior=0):
+def _copy(z, info, dst, prior=0, extended=False):
     n = nodes = 0
     with z.open(info) as source, dst.open("xb") as out:
         while block := source.read(CHUNK):
@@ -223,7 +268,8 @@ def _copy(z, info, dst, prior=0):
             # Count even punctuation inside strings; conservative but cheap and bounded.
             # The source must never allocate millions of tiny dicts before this check.
             nodes += sum(block.count(c) for c in (b"{", b"[", b",", b":"))
-            if nodes > MAX_STRUCTURAL or prior + nodes > MAX_STRUCTURAL_TOTAL:
+            limit = MAX_EXTENDED_STRUCTURAL_TOTAL if extended else MAX_STRUCTURAL_TOTAL
+            if nodes > MAX_STRUCTURAL or prior + nodes > limit:
                 fail("対象JSONの構造が複雑すぎるため、安全に表示できません。")
             out.write(block)
     if n != info.file_size:
@@ -249,7 +295,13 @@ def _validate(path, kind):
     except (ValueError, RecursionError, MemoryError):
         fail("対象JSONの文字コード・構文・数値のいずれかを読み込めません。")
     n = path.name
-    if kind == "technical":
+    if kind == "extended":
+        ok = isinstance(v, list) and (not v or any(isinstance(r, dict) and
+            "ts" in r and "ms_played" in r and any(k in r for k in (
+                "spotify_track_uri", "master_metadata_track_name", "master_metadata_album_artist_name",
+                "spotify_episode_uri", "episode_name", "audiobook_title", "audiobook_uri"
+            )) for r in v))
+    elif kind == "technical":
         ok = isinstance(v, list) and (not v or any(isinstance(r, dict) and any(
             k == "timestamp_utc" or k.startswith(("message_", "context_")) for k in r) for r in v))
     elif n.startswith("StreamingHistory"):
@@ -267,16 +319,16 @@ def _validate(path, kind):
 
 
 def _import(paths, root):
-    if not 1 <= len(paths) <= 2:
-        fail("1人分のZIPを1個または2個選んでください。")
+    if not 1 <= len(paths) <= 3:
+        fail("1人分のZIPを1～3個選んでください。")
     root = _local(root)
     st = root.lstat()
     if not stat.S_ISDIR(st.st_mode) or _linked(st) or any(root.iterdir()):
         fail("取り込みには新しい空フォルダーが必要です。")
-    counts = {"account": 0, "technical": 0}
+    counts = {k: 0 for k in FOLDERS}
     inventory, anon, aliases = [], {}, set()
     plans, seen_kinds, destinations = [], set(), set()
-    n_entries, total, uncertain = 0, 0, False
+    n_entries, total, extended_total, uncertain, video_count = 0, 0, 0, False, 0
     with ExitStack() as stack:
         for path in paths:
             z = _open_zip(stack, path, n_entries)
@@ -287,26 +339,41 @@ def _import(paths, root):
             seen_kinds.update(kinds)
             for m in members:
                 dst = None
+                if m.video:
+                    key = ("extended-video", _extended_key(m.video))
+                    if key in destinations:
+                        fail("長期履歴のVideoファイルまたは分割番号が重複しています。")
+                    destinations.add(key)
+                    video_count += 1
+                    continue
                 if m.account:
                     dst = ("account", m.account)
+                elif m.extended:
+                    dst = ("extended", m.extended)
                 elif m.family in TECH_READ:
                     dst = ("technical", m.tech_name)
                 if dst:
-                    if dst in destinations:
+                    # Unsuffixed and explicit _0 audio denote the same first part.
+                    key = (dst[0], _extended_key(dst[1]) if dst[0] == "extended" else dst[1])
+                    if key in destinations:
                         fail("同じ分析用ファイルまたは分割番号が重複しています。")
-                    destinations.add(dst)
-                    _budget(m.info, total)
-                    total += m.info.file_size
+                    destinations.add(key)
+                    if dst[0] == "extended":
+                        _budget(m.info, extended_total, True)
+                        extended_total += m.info.file_size
+                    else:
+                        _budget(m.info, total)
+                        total += m.info.file_size
                     counts[dst[0]] += 1
                     plans.append((z, m.info, *dst))
-                if m.parent not in anchors["technical"] or m.account:
+                if m.parent not in anchors["technical"] or m.account or m.extended:
                     continue
                 if m.tech_name:
                     if m.tech_name in aliases:
                         fail("同じ技術ログまたは分割番号が重複しています。")
                     aliases.add(m.tech_name)
                     inventory.append(m.tech_name)
-                elif m.parent in anchors["account"]:
+                elif m.parent in anchors["account"] or m.parent in anchors["extended"]:
                     uncertain = True  # mixed flat archive: cannot attribute this file
                 else:
                     stem = unicodedata.normalize("NFKC", m.name[:-5]).casefold()
@@ -314,11 +381,14 @@ def _import(paths, root):
                     token = anon.setdefault(stem, len(anon) + 1)
                     inventory.append(f"OtherFamily{token:05d}_{len(inventory)}.json")
         warnings = []
-        if len(seen_kinds) == 2:
-            warnings.append("2種類のデータが同じアカウントのものかは自動確認できません。ご自身で選択元を確認してください。")
-        else:
-            missing = "技術ログ" if "account" in seen_kinds else "アカウントデータ"
-            warnings.append(missing + "は未提供です。提供された種類のデータだけを分析します。")
+        if len(seen_kinds) >= 2:
+            warnings.append("複数種類のデータが同じアカウントのものかは自動確認できません。ご自身で選択元を確認してください。")
+        names = {"account": "アカウントデータ", "technical": "技術ログ", "extended": "長期Audio履歴"}
+        missing = [v for k, v in names.items() if k not in seen_kinds]
+        if missing:
+            warnings.append("・".join(missing) + "は未提供です。提供された種類のデータだけを分析します。")
+        if video_count:
+            warnings.append("長期履歴のVideo JSONは分析対象外です。内容は読み込んでいません。")
         if uncertain:
             warnings.append("混在するフォルダーで種別を特定できないJSONは、技術ログの構成件数に含めていません。")
         if "technical" in seen_kinds and not counts["technical"]:
@@ -332,10 +402,13 @@ def _import(paths, root):
                 stage = Path(tmp)
                 for name in FOLDERS.values():
                     (stage / name).mkdir()
-                structures = 0
+                structures = ext_structures = 0
                 for z, info, kind, name in plans:
                     p = stage / FOLDERS[kind] / name
-                    structures += _copy(z, info, p, structures)
+                    if kind == "extended":
+                        ext_structures += _copy(z, info, p, ext_structures, True)
+                    else:
+                        structures += _copy(z, info, p, structures)
                     _validate(p, kind)
                 for folder in FOLDERS.values():
                     d = root / folder
@@ -352,15 +425,17 @@ def _import(paths, root):
                 d.rmdir()
             raise
     return {"account": "account" in seen_kinds, "technical": "technical" in seen_kinds,
+            "extended": "extended" in seen_kinds, "extended_video_files": video_count,
             "warnings": warnings, "counts": counts, "technical_inventory": inventory}
 
 
 def import_zips(paths: list[Path], root: Path) -> dict:
-    """Read 1–2 selected local archives. Nothing is written to input ZIPs.
+    """Read 1–3 selected local archives. Nothing is written to input ZIPs.
 
     counts = copied analysis JSON files per kind, NOT event counts.
     technical_inventory = synthetic-safe basenames for the file-only inventory;
-    unknown private filenames become opaque family tokens. Never persist raw ZIPs.
+    unknown private filenames become opaque family tokens. Video files are not read;
+    extended_video_files is their filename count, never a row count. Never persist raw ZIPs.
     """
     try:
         return _import(paths, root)

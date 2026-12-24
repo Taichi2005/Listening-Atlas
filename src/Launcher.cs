@@ -114,7 +114,7 @@ class AtlasForm : Form {
  public AtlasForm(){
     Text="Listening Atlas  |  データとプロファイル";
     Icon=System.Drawing.Icon.ExtractAssociatedIcon(Path.Combine(Atlas.Home,"Listening Atlas.exe"));
-    StartPosition=FormStartPosition.CenterScreen;Size=new Size(770,680);MinimumSize=new Size(620,575);Font=new Font("Yu Gothic UI",10);
+    StartPosition=FormStartPosition.CenterScreen;Size=new Size(800,725);MinimumSize=new Size(620,620);Font=new Font("Yu Gothic UI",10);
     AutoScaleMode=AutoScaleMode.Dpi; AutoScroll=true;
     Atlas.SafeLocal(storage);Atlas.SafeLocal(Path.Combine(storage,"Profiles"));Directory.CreateDirectory(storage);Directory.CreateDirectory(Path.Combine(storage,"Profiles"));
     var layout=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(20),ColumnCount=1,RowCount=7};layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));Controls.Add(layout);
@@ -126,7 +126,7 @@ class AtlasForm : Form {
     open.Text="選択したレポートを開く →";open.Dock=DockStyle.Fill;open.Height=40;layout.Controls.Add(open,0,3);cards.Add(open);
     layout.Controls.Add(LabelOf("新しいSpotify ZIPから分析する",13,true),0,4);
     var importer=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=5,Padding=new Padding(0,6,0,4)};importer.RowStyles.Add(new RowStyle(SizeType.AutoSize));importer.RowStyles.Add(new RowStyle(SizeType.AutoSize));importer.RowStyles.Add(new RowStyle(SizeType.AutoSize));importer.RowStyles.Add(new RowStyle(SizeType.AutoSize));importer.RowStyles.Add(new RowStyle(SizeType.Percent,100));layout.Controls.Add(importer,0,5);
-    var hint=LabelOf("Spotifyから受け取ったアカウント情報・技術ログのZIPを、解凍せず1〜2個選びます。1種類だけでも分析できます。追加のたびに独立したプロファイルを作成します。",10,false);hint.Dock=DockStyle.Fill;hint.MaximumSize=new Size(655,0);importer.Controls.Add(hint,0,0);
+    var hint=LabelOf("Spotifyのアカウント情報・長期ストリーミング履歴・技術ログのZIPを解凍せず1〜3個選びます。1種類から分析でき、3種類すべてで最も詳しく見られます。別アカウントのデータは混ぜないでください。",10,false);hint.Dock=DockStyle.Fill;hint.MaximumSize=new Size(655,0);importer.Controls.Add(hint,0,0);
     var pick=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoSize=true,WrapContents=true};choose.Text="ZIPを選択…";choose.AutoSize=true;choose.Height=34;pick.Controls.Add(choose);selected.AutoSize=true;selected.Margin=new Padding(10,8,0,0);pick.Controls.Add(selected);importer.Controls.Add(pick,0,1);
     same.Text="同じアカウントのデータだけを選択しました（ZIP内の複数種類も含む）";same.AutoSize=true;same.Dock=DockStyle.Fill;same.Enabled=false;importer.Controls.Add(same,0,2);
     add.Text="新規プロファイルにインポート";add.Dock=DockStyle.Fill;add.Height=42;add.Margin=new Padding(0,8,0,4);importer.Controls.Add(add,0,3);cards.Add(add);
@@ -156,13 +156,13 @@ class AtlasForm : Form {
  void RefreshList(string want){
    if(want==null){try{Atlas.SafeLocal(Path.Combine(storage,"last.txt"));want=File.ReadAllText(Path.Combine(storage,"last.txt")).Trim();}catch{}}
    list.Items.Clear();
-   if(File.Exists(Atlas.PrivateFile))list.Items.Add(new Item("personal","従来の個人版レポート（元のローカル集計）",Atlas.PrivateFile));
+   if(File.Exists(Atlas.PrivateFile))list.Items.Add(new Item("personal","このPCの個人版レポート（ローカル集計）",Atlas.PrivateFile));
    foreach(string path in Directory.GetDirectories(Path.Combine(storage,"Profiles")).OrderByDescending(p=>Directory.GetCreationTime(p))){
      Guid id;if(!Guid.TryParseExact(Path.GetFileName(path),"N",out id))continue;
      try{Atlas.SafeLocal(path);Atlas.SafeLocal(Path.Combine(path,"dashboard.html"));Atlas.SafeLocal(Path.Combine(path,"kind.txt"));}catch{continue;}
      string file=Path.Combine(path,"dashboard.html");if(!File.Exists(file))continue;
      string kind="";try{kind=File.ReadAllText(Path.Combine(path,"kind.txt")).Trim();}catch{}
-     string label=kind=="both"?"アカウント情報＋技術ログ":kind=="account"?"アカウント情報のみ":kind=="technical"?"技術ログのみ":"分析レポート";
+     string label=kind=="both"?"アカウント情報＋技術ログ":kind=="account"?"アカウント情報のみ":kind=="technical"?"技術ログのみ":kind=="extended"?"長期ストリーミング履歴":kind=="account+extended"?"アカウント情報＋長期履歴":kind=="technical+extended"?"技術ログ＋長期履歴":kind=="account+technical+extended"?"アカウント情報＋長期履歴＋技術ログ":"分析レポート";
      list.Items.Add(new Item(Path.GetFileName(path),"インポート "+Directory.GetCreationTime(path).ToString("yyyy-MM-dd HH:mm:ss")+"　"+label,file));
    }
    for(int i=0;i<list.Items.Count;i++)if(((Item)list.Items[i]).Key==want)list.SelectedIndex=i;
@@ -170,9 +170,9 @@ class AtlasForm : Form {
    EnableButtons();
  }
  void Pick(){
-   using(var dialog=new OpenFileDialog{Title="Spotifyアーカイブを1〜2個選択",Filter="ZIP アーカイブ (*.zip)|*.zip",Multiselect=true,CheckFileExists=true}){
+   using(var dialog=new OpenFileDialog{Title="Spotifyアーカイブを1〜3個選択",Filter="ZIP アーカイブ (*.zip)|*.zip",Multiselect=true,CheckFileExists=true}){
      if(dialog.ShowDialog(this)!=DialogResult.OK)return;
-     if(dialog.FileNames.Length>2){zips=new string[0];same.Checked=false;PickStatus();status.Text="ZIPは一度に2個まで選択してください。選択は解除されました。";return;}
+     if(dialog.FileNames.Length>3){zips=new string[0];same.Checked=false;PickStatus();status.Text="ZIPは一度に3個まで選択してください。選択は解除されました。";return;}
      zips=dialog.FileNames;same.Checked=false;PickStatus();
    }
  }
@@ -190,7 +190,7 @@ class AtlasForm : Form {
  }
  async Task RunImport(){
    if(busy||zips.Length==0||!same.Checked)return;
-   busy=true;PickStatus();status.Text="インポート・分析中です。元のZIPと既存プロファイルには書き込みません。";
+   busy=true;PickStatus();status.Text="インポート・分析中です。長期履歴は件数によって時間がかかる場合があります。元ZIPと既存プロファイルは変更しません。";
    string id=Guid.NewGuid().ToString("N"),dest=Path.Combine(storage,"Profiles",id);
    string[] input=(string[])zips.Clone();
    try{

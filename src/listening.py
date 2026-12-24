@@ -2,7 +2,7 @@
 import json, math, re, hashlib
 from pathlib import Path
 from collections import Counter, defaultdict
-from datetime import datetime
+from extended_listening import Catalog, collect
 
 def read(p, kind, warn):
     try:
@@ -24,64 +24,25 @@ def music_key(k):
     return all(k) and all(x.casefold() not in {"unknown track","unknown artist"} for x in k)
 
 def build(root):
-    folder=Path(root)/"Spotify Account Data"; warn=[]
-    lib=read(folder/"YourLibrary.json",dict,warn)
-    saved=set(); uri_by_key=defaultdict(set); names_by_uri=defaultdict(set)
+    folder = Path(root) / "Spotify Account Data"
+    warn = []
+    catalog = Catalog()
+    libfile = folder / "YourLibrary.json"
+    lib = read(libfile, dict, warn) if libfile.is_file() else {}
     for item in array(lib.get("tracks")):
-        if isinstance(item,dict):
-            k=key(item.get("artist"),item.get("track"))
-            if music_key(k):
-                saved.add(k)
-                u=text(item.get("uri"))
-                if track_id(u):
-                    uri_by_key[k].add(u); names_by_uri[u].add(k)
-    playlists=defaultdict(set)
+        if isinstance(item, dict):
+            catalog.add(key(item.get("artist"), item.get("track")), item.get("uri"))
     for path in sorted(folder.glob("Playlist*.json")):
-        if not re.fullmatch(r"Playlist\d+\.json",path.name): continue
-        for i,pl in enumerate(array(read(path,dict,warn).get("playlists"))):
-            if not isinstance(pl,dict): continue
+        if not re.fullmatch(r"Playlist[0-9]{1,8}\.json", path.name):
+            continue
+        for i, pl in enumerate(array(read(path, dict, warn).get("playlists"))):
+            if not isinstance(pl, dict):
+                continue
             for item in array(pl.get("items")):
-                tr=item.get("track") if isinstance(item,dict) else None
-                if not isinstance(tr,dict): continue
-                k=key(tr.get("artistName"),tr.get("trackName"))
-                if not music_key(k): continue
-                playlists[k].add((path.name,i))
-                u=text(tr.get("trackUri"))
-                if track_id(u):
-                    uri_by_key[k].add(u); names_by_uri[u].add(k)
-    files=[p for p in sorted(folder.glob("StreamingHistory_music_*.json")) if re.fullmatch(r'StreamingHistory_music_\d+\.json',p.name)]
-    if not files: warn.append("音楽履歴ファイルがありません。聴取指標は計算できません。")
-    # Per-track/day compact counts: positive rows, >=30 s rows, milliseconds.
-    by=defaultdict(lambda:defaultdict(lambda:[0,0,0]))
-    days=defaultdict(lambda:[0,0,0,0,0,0,0]) # rows,pos,ms,>=30s,unknown-count,unknown-ms,zero
-    timebins=defaultdict(lambda:[0]*24); quality=Counter(); used=[]
-    for p in files:
-        before=len(warn); obj=read(p,list,warn)
-        if len(warn)==before: used.append([p.name,len(obj)])
-        for row in obj:
-            quality["raw"]+=1
-            if not isinstance(row,dict): quality["invalid"]+=1;continue
-            ms=row.get("msPlayed")
-            try: dt=datetime.strptime(row["endTime"],"%Y-%m-%d %H:%M")
-            except (ValueError,KeyError,TypeError): quality["invalid"]+=1;continue
-            if not number(ms): quality["invalid"]+=1;continue
-            day=dt.date().isoformat(); d=days[day];d[0]+=1
-            if not ms: d[6]+=1;quality["zero"]+=1;continue
-            timebins[day][dt.hour]+=ms
-            d[1]+=1;d[2]+=ms;d[3]+=int(ms>=30000)
-            k=key(row.get("artistName"),row.get("trackName"))
-            if not music_key(k):
-                quality["unknown"]+=1;d[4]+=1;d[5]+=ms;continue
-            b=by[k][day];b[0]+=1;b[1]+=int(ms>=30000);b[2]+=ms
-    keys=sorted(set(by)|saved|set(playlists),key=lambda k:(k[0].casefold(),k[1].casefold(),k))
-    dates=sorted(days);di={v:i for i,v in enumerate(dates)}
-    # History rows have names but no URI; use an exact two-field key and reject conflicting IDs or names.
-    def confirmed(k):
-        options=uri_by_key[k]
-        if len(options)!=1:return ""
-        u=next(iter(options))
-        return track_id(u) if names_by_uri[u]=={k} else ""
-    tracks=[[k[0],k[1],k in saved,len(playlists[k]),len(uri_by_key[k]),[[di[dt],*v] for dt,v in sorted(by[k].items())],confirmed(k)] for k in keys]
+                tr = item.get("track") if isinstance(item, dict) else None
+                if isinstance(tr, dict):
+                    catalog.add(key(tr.get("artistName"), tr.get("trackName")), tr.get("trackUri"), (path.name, i))
+    history, history_names = collect(root, catalog, warn)
     labels=defaultdict(set); label_counts=Counter()
     reason_counts=Counter(); daylist_count=0; daylist_files=[]
     dlroot=Path(root)/"Spotify Technical Log Information"
@@ -122,9 +83,10 @@ def build(root):
         top=w.get("topTracks"); top=top if isinstance(top,dict) else {}; hits=[]
         for index,x in enumerate(array(top.get("topTracks"))):
             if not isinstance(x,dict):continue
-            u=text(x.get("trackUri")); ns=names_by_uri.get(u,set())
+            u=text(x.get("trackUri")); ident=track_id(u); ns=catalog.names_for_id.get(ident,set())
             a,t=next(iter(ns)) if len(ns)==1 else ("","曲名未照合")
+            if ident in history_names: a,t=history_names[ident]
             hits.append([index+1,a,t,x.get("count") if number(x.get("count")) else None,x.get("msPlayed") if number(x.get("msPlayed")) else None,track_id(u)])
         wr.append(dict(year=m.group(1),genres=genres,total=total,tracks=hits,tempo=tempo,rankFingerprint=rank_fingerprint))
-    return dict(dates=dates,days=[[*days[d],timebins[d]] for d in dates],tracks=tracks,wrapped=wr,daylistEvidence=dict(events=daylist_count,files=daylist_files,reasons=sorted(reason_counts.items(),key=lambda v:(-v[1],v[0].casefold(),v[0]))[:12]),quality=dict(quality),files=used,warnings=warn,saved=len(saved),savedRows=len(array(lib.get("tracks"))),libOK=isinstance(lib.get("tracks"),list) and not any("YourLibrary" in s for s in warn))
-
+    history.update(wrapped=wr, daylistEvidence=dict(events=daylist_count, files=daylist_files, reasons=sorted(reason_counts.items(), key=lambda v:(-v[1], v[0].casefold(), v[0]))[:12]), warnings=warn, savedRows=len(array(lib.get("tracks"))), libOK=isinstance(lib.get("tracks"), list))
+    return history
