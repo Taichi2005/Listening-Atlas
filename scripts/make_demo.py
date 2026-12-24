@@ -126,10 +126,13 @@ def main():
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
                 if name=="technical":
                     assert page.locator('[data-chart-id="bitrate_week"] .chart-svg').count()==1
-                    page.locator('[data-chart-id="bitrate_week"]').evaluate('(el)=>el.scrollIntoView({block:"start"})')
+                    page.set_viewport_size({"width":1600,"height":1000})
+                    page.locator(".tech-toolbar").evaluate('(el)=>el.scrollIntoView({block:"start"})')
                 if name=="technical-connections":
+                    page.set_viewport_size({"width":1600,"height":1000})
                     page.locator('[data-tech-group="接続と出力"]').click()
                     page.locator('[data-chart-id="output_os"]').evaluate('(el)=>el.scrollIntoView({block:"start"})')
+                page.wait_for_timeout(160)
                 page.mouse.move(0,0)
                 page.screenshot(path=str(dest/(name+".png")))
             assert not errors and not outside,(errors,outside)

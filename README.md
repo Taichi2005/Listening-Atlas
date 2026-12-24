@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.6/Listening-Atlas-2.6-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.6）</strong></a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.7/Listening-Atlas-2.7-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.7）</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6">リリースノート・SHA-256</a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7">リリースノート・SHA-256</a>
 </p>
 
 <p align="center">
@@ -52,11 +52,11 @@
 
 - ライト・ダーク・システムテーマに対応。レポートごとの選択を保持。
 - 複数のエクスポートを独立したプロファイルとして管理。同じ画面の多重起動を防止。
-- 曲名クリックで Spotify アプリまたは Web の曲ページを開けます。既定の「自動」は**レポート生成時にWindowsで正規アプリの登録が確認できた場合だけ**アプリ優先。アプリ／Webの明示選択は保持され、すぐ横の代替リンクでも開けます。ID未確認は Web 検索のみです。
+- **曲名はSpotifyアプリの曲ページ、隣のWebボタンはHTTPSページへのリンク**です。正規曲IDを確認できない場合はWeb検索のみ。アプリが開けない場合はWebボタンを利用してください。
 
 ## 技術ログをもっと読みやすく
 
-技術ログタブは4つのグループに分かれています。グラフ上の区分をクリック（またはキーボード選択）すると、その点の件数と分母が表示されます。データ表と根拠表へも移動できます。
+技術ログタブは4つのグループに分かれています。v2.7では本文幅を活用し、タイルを幅に応じ1〜3列に配置。時系列グラフは約254pxの固定描画高さと読みやすい文字サイズを保ちます。グラフの区分をクリック（またはキーボード選択）すると、選択ポイントの主な値と件数・分母が更新されます。全区分の内訳・定義・データ表・根拠表は必要なときに展開できます。狭い画面ではグラフ内を横スクロールできます。
 
 | グループ | 分かること |
 | :--- | :--- |
@@ -69,7 +69,7 @@
 
 ### 曲の開き方
 
-画面右上の **「曲を開く」** で自動／Spotifyアプリ／Webブラウザーを選択できます。「自動」で登録が不明・未確認ならWebを主リンクにします。Spotifyがインストールされている場合は、**「アプリで開く」** を選んでください。登録状態が作成後に変わった場合も手動選択できます。
+曲IDが確認できた曲は、**曲名そのものがSpotifyアプリへのリンク**です。右横の小さな **Web** ボタンは同じ曲のHTTPSページへのリンクです。PC・ブラウザー・Spotify側の設定によりアプリに引き継がれる場合もあります。画面右上にレポート作成時のWindowsアプリ登録状況を表示します。登録不明・未登録の場合も曲名とWebを区別し、アプリが開けないときはWebを明示的に選べます。旧版の「曲を開く」モードはv2.7の新規レポートには適用しません（旧HTMLと旧設定はそのまま保持）。
 
 ブラウザーに外部アプリの起動確認が表示される場合があります。アプリ起動の成功は追跡せず、時間差の自動フォールバックは行いません。Spotifyの曲ページを開いた後の再生操作はSpotifyアプリ内で行ってください。
 
@@ -77,7 +77,7 @@
 
 ### 1. アプリを準備
 
-[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
+[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
 
 | 動作環境 | 要件 |
 | :--- | :--- |
@@ -180,7 +180,7 @@ python -B scripts/bundle_runtime.py
 
 ランタイム生成はインストール済み CPython から対象ファイルをコピーするだけで、自動ダウンロードは行いません。既存のランタイムがある場合は停止します。
 
-README のサンプル画面と4画面幅・2テーマのUI検証は Python の Playwright とローカル Microsoft Edge を使用します。合成データ・モックのアプリ登録判定だけを使用し、Spotifyへの通信・曲リンク実起動・再生は行いません。
+README のサンプル画面と5画面幅（2048/1320/850/635/375px）・2テーマのUI検証は Python の Playwright とローカル Microsoft Edge を使用します。合成データ・モックのアプリ登録判定だけを使用し、Spotifyへの通信・曲リンク実起動・再生は行いません。
 
 ```powershell
 python -B scripts/make_demo.py
@@ -195,17 +195,18 @@ python -B scripts/qa_ui.py
 
 | バージョン | 主な変更 |
 | :--- | :--- |
-| [**v2.6**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) | 技術データ最大14グラフ・31根拠表（ログに応じて変動）、日週月の推移、回線・出力、Spotifyアプリ／Webリンクの選択 |
+| [**v2.7**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) | 固定高の技術グラフ、広幅に対応した密度の高いタイル、内訳・根拠表の折り畳み、曲名=アプリ／隣Webの固定リンク |
+| [v2.6](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) | 技術データ最大14グラフ・31根拠表（ログに応じて変動）、日週月の推移、回線・出力、Spotifyアプリ／Webリンクの選択 |
 | [v2.5](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) | 長期ストリーミング履歴ZIP対応、3種インポート、重複加算防止、年別分析、曲URI、観測された再生行動、JST |
 | [v2.4](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.4) | 年別 Wrapped と本人提供画面を根拠別に扱うジャンル補完、第三者通知付き Windows x64 配布 |
 | v2.3 | ランチャー・同一レポートの多重起動防止、プロファイル分離 |
 | v2.2 | 独自アイコン、複数年の Wrapped に対応 |
 
-**v2.6 配布ファイル**: [Listening-Atlas-2.6-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.6/Listening-Atlas-2.6-Windows-x64.zip)
+**v2.7 配布ファイル**: [Listening-Atlas-2.7-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.7/Listening-Atlas-2.7-Windows-x64.zip)
 
-配布ZIPのサイズとSHA-256は [v2.6 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
+配布ZIPのサイズとSHA-256は [v2.7 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
 
-v2.5以前のZIPは従来のReleaseに保存されています。
+v2.6以前のZIPは従来のReleaseに保存されています。
 
 ---
 
