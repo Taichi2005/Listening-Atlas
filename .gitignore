@@ -1,0 +1,49 @@
+# Locally built releases, runtimes, caches and user-specific data must not be committed.
+/runtime/
+/build/
+/dist/*
+!/dist/Listening-Atlas-2.4-Windows-x64.zip
+*.zip
+!/dist/Listening-Atlas-2.4-Windows-x64.zip
+*.exe
+*.dll
+*.pyd
+*.pdb
+*.tmp
+*.log
+*.bak
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+*.p12
+*.token
+*credentials*
+*secret*
+/Listening Atlas.html
+/personal-genre-reference.json
+/Spotify Account Data/
+/Spotify Technical Log Information/
+/Profiles/
+/Browsers/
+/Browser/
+/LaunchState/
+*.json
+*.pdf
+*.jpg
+*.jpeg
+*.webp
+*.png
+!/atlas-icon.png
+*.ico
+!/atlas.ico
+/Preview*
+/QA-v2/
+.DS_Store
+Thumbs.db
+

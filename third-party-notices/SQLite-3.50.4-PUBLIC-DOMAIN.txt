@@ -1,0 +1,7 @@
+SQLite 3.50.4 – public-domain status
+
+The SQLite core source code and compiled library are in the public domain, as explained by the SQLite project. The original SQLite project copyright and licensing information is available at:
+https://www.sqlite.org/copyright.html
+
+This distribution uses the unmodified SQLite binary provided with CPython 3.13.17. It does not include proprietary SQLite extensions.
+
