@@ -32,7 +32,7 @@ Spotify公式の通常のアカウント情報・技術ログJSON形式に対応
 本人提供の複数年のWrapped画面を、エクスポートとは区別した参考資料として扱えます。本人が確認した同一年で既存の名称が判明した全順位（最低2件）が画像の順位と整合し、元ログの5件の概念ID配列の指紋が補完時に固定した値と一致する場合に限り、名称のない枠をその本人の同年の画面表示名で補完します。JSON自体を書き換えず、他の年・別利用者の概念ID辞書として使用しません。名称や順位配列に競合がある場合、画像の順位は別表のままになります。通常のZIPインポートは本人提供資料を読み込まず、選ばれたログだけを集計します。
 
 ## GitHub配布版（2.4）
-Windows x64版は [GitHub Releases](../../releases) から入手できます。Python 3.13.17本体は同梱しますが、Microsoft Visual C++単体ランタイムDLLはGitHub配布版へ再配布していません。対象PCで不足する場合は [Microsoft公式の最新Visual C++再頒布可能パッケージ（x64）](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist) を入手してください。アプリから自動ダウンロードはしません。
+Windows x64版は **[配布ZIPをダウンロード](https://github.com/Taichi2005/Listening-Atlas/raw/refs/heads/main/dist/Listening-Atlas-2.4-Windows-x64.zip)** から入手できます（ログイン済みの権限のあるアカウントが必要）。または [distのZIPファイルページ](dist/Listening-Atlas-2.4-Windows-x64.zip) で Download raw file を選んでください。ファイルサイズ: 10,462,491 bytes、SHA-256: `6e467c85361680493eec8b98f2d30b7e333ea543a53ff02c7b3abe313fcb19ef`。ZIP同梱のREADMEにReleasesと記載されている場合も、こちらのdist配布リンクをご利用ください。Python 3.13.17本体は同梱しますが、Microsoft Visual C++単体ランタイムDLLはGitHub配布版へ再配布していません。対象PCで不足する場合は [Microsoft公式の最新Visual C++再頒布可能パッケージ（x64）](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist) を入手してください。アプリから自動ダウンロードはしません。
 
 ### ソースからビルドする場合
 1. Windows x64と公式 CPython 3.13.17 x64 を準備します。
