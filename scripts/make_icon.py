@@ -3,7 +3,7 @@ No external assets, no logo reference, no third-party package. Rasterized at 4x 
 """
 import math,struct,zlib
 from pathlib import Path
-HERE=Path(__file__).resolve().parent
+HERE=Path(__file__).resolve().parent.parent/"src"
 SIZES=(16,20,24,32,40,48,64,128,256)
 # Palette: ink green, field green, warm white, acid-lime accents.
 def rr(x,y,l,t,r,b,rad):

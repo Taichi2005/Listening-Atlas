@@ -1,5 +1,8 @@
 """Synthetic-only tests for per-year, per-profile image evidence (no account exports)."""
 import unittest
+import sys
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"src"))
 from build_atlas import normalize_references
 class GenreEvidenceTests(unittest.TestCase):
     def setUp(self):

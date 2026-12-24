@@ -6,7 +6,7 @@ import os,struct,sys,shutil,zipfile
 from pathlib import Path
 HERE=Path(__file__).resolve().parent
 base=Path(sys.base_prefix)
-dest=HERE/"runtime"
+dest=HERE.parent/"src"/"runtime"
 if os.name!="nt" or sys.version_info[:3]!=(3,13,17) or struct.calcsize("P")!=8:raise SystemExit("Use official CPython 3.13.17 Windows x64.")
 if dest.exists():raise SystemExit("Runtime already exists; use a fresh checkout/build directory.")
 def names(file):

@@ -1,10 +1,9 @@
-# Locally built releases, runtimes, caches and user-specific data must not be committed.
-/runtime/
+# Local builds and runtime (GitHub Releases contains the distribution)
 /build/
-/dist/*
-!/dist/Listening-Atlas-2.4-Windows-x64.zip
+/dist/
+/runtime/
+/src/runtime/
 *.zip
-!/dist/Listening-Atlas-2.4-Windows-x64.zip
 *.exe
 *.dll
 *.pyd
@@ -16,6 +15,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .venv/
+
+# Personal files and credentials must never be committed.
 .env
 .env.*
 *.pem
@@ -25,23 +26,28 @@ __pycache__/
 *.token
 *credentials*
 *secret*
-/Listening Atlas.html
-/personal-genre-reference.json
-/Spotify Account Data/
-/Spotify Technical Log Information/
-/Profiles/
-/Browsers/
-/Browser/
-/LaunchState/
+**/Listening Atlas.html
+**/personal-genre-reference.json
+**/Spotify Account Data/
+**/Spotify Technical Log Information/
+**/Profiles/
+**/Browsers/
+**/Browser/
+**/LaunchState/
 *.json
 *.pdf
 *.jpg
 *.jpeg
 *.webp
 *.png
-!/atlas-icon.png
+!/src/atlas-icon.png
+!/docs/assets/overview.png
+!/docs/assets/ranking.png
+!/docs/assets/technical.png
+*.svg
+!/docs/assets/atlas-banner.svg
 *.ico
-!/atlas.ico
+!/src/atlas.ico
 /Preview*
 /QA-v2/
 .DS_Store
