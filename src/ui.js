@@ -7,15 +7,39 @@ let theme='system';try{const t=localStorage.getItem('atlas-theme');if(['system',
 function applyTheme(t){theme=t;const root=document.documentElement;if(t==='system')delete root.dataset.theme;else root.dataset.theme=t;$('#theme').value=t;try{localStorage.setItem('atlas-theme',t)}catch{}}
 applyTheme(theme);$('#theme').addEventListener('change',e=>applyTheme(e.target.value));
 if(D.profile){const label=typeof D.profile==='string'?D.profile:D.profile.label;$('#profile').textContent=label+' ／ 今回選択されたデータだけを集計';if(D.profile.warnings)$('#profile').innerHTML+='<div class="note">'+D.profile.warnings.map(E).join('<br>')+'</div>'}
-function spotifyLink(id,title,artist,caption,cls='tracklink'){
- const exact=typeof id==='string'&&/^[A-Za-z0-9]{22}$/.test(id);
- if(!exact&&(!title||!artist))return E(caption||title||'曲名未収録');
- const href=exact?'https://open.spotify.com/track/'+id:'https://open.spotify.com/search/'+encodeURIComponent(title+' '+artist);
- const label=exact?'Spotify 曲ページ（記録のIDから）':'Spotify で曲名・名義を検索（曲ID未確認）';
- return '<a class="'+cls+'" href="'+E(href)+'" target="_blank" rel="noopener noreferrer" title="'+E(label)+'" aria-label="'+E((caption||title||'曲名未収録')+' — '+label)+'">'+E(caption||title||'曲名未収録')+' ↗</a><span class="linkbadge">'+(exact?'曲ページ':'検索')+'</span>';
-}
-function tracklink(r,caption,cls){const html=spotifyLink(r.trackId,r.title,r.artist,caption,cls);return r.trackId&&r.idSource!=='extended'?html.replaceAll('Spotify 曲ページ（記録のIDから）','Spotify 曲ページ（曲名と名義が一意に照合。履歴の録音と同一とは限りません）'):html}
 
+const linkStatus=D.spotifyApp||{},registered=linkStatus.registered===true;
+let linkMode='auto';
+try{const pref=localStorage.getItem('atlas-link-mode');if(['auto','app','web'].includes(pref))linkMode=pref}catch{}
+function showLinkMode(){
+ if(!$('#link-mode'))return;
+ $('#link-mode').value=linkMode;
+ const observed=linkStatus.registered===true?'アプリ登録あり':linkStatus.registered===false?'アプリ登録なし':'アプリ登録不明';
+ $('#link-status').textContent='レポート作成時：'+observed;
+ $('#link-status').title='作成時のWindowsプロトコル登録を表示。現在の状態が変わった場合はアプリまたはWebを選択。登録不明でも「アプリで開く」を明示選択できます。ブラウザーの外部アプリ確認が表示される場合があります。';
+}
+function applyLinkMode(v){
+ if(!['auto','app','web'].includes(v))return;
+ linkMode=v;try{localStorage.setItem('atlas-link-mode',v)}catch{}
+ showLinkMode();paint();
+}
+function spotifyLink(id,title,artist,caption,cls='tracklink',evidence='record'){
+ const exact=typeof id==='string'&&id.length===22&&/^[A-Za-z0-9]{22}$/.test(id);
+ const text=caption||title||'曲名未収録';
+ if(!exact&&(!title||!artist))return E(text);
+ const web=exact?'https://open.spotify.com/track/'+id:'https://open.spotify.com/search/'+encodeURIComponent(title+' '+artist);
+ const app=exact?'spotify:track:'+id:null;
+ const primaryApp=exact&&(linkMode==='app'||linkMode==='auto'&&registered);
+ const basis=evidence==='library'?'保存・プレイリストの照合。履歴の録音と同一とは限りません。':'ログの曲IDを使用。';
+ let description=exact?(primaryApp?'Spotify アプリで曲ページを開く（再生はSpotify内で操作）':'Spotify Webの曲ページを開く')+'。'+basis:'Spotify で曲名・名義を検索（曲ID未確認）';
+ const link=(href,kind,caption2,label,cl)=>'<a class="'+cl+'" href="'+E(href)+'"'+(kind==='web'?' target="_blank"':'')+' rel="noopener noreferrer" title="'+E(label)+'" aria-label="'+E(caption2+' — '+label)+'">'+E(caption2)+(cl.includes('alt-link')?'':' ↗')+'</a>';
+ const primary=link(primaryApp?app:web,primaryApp?'app':'web',text,description,cls);
+ if(!exact)return primary+'<span class="linkbadge">検索</span>';
+ const other=primaryApp?link(web,'web','Webで開く','Spotify Webで曲ページを開く。'+basis,'alt-link'):link(app,'app','アプリで開く','Spotify アプリで曲ページを開く（未導入時は開けません）。'+basis,'alt-link');
+ return primary+'<span class="linkbadge">'+(primaryApp?'アプリ':'Web')+'</span>'+other;
+}
+function tracklink(r,caption,cls){return spotifyLink(r.trackId,r.title,r.artist,caption,cls,r.idSource==='extended'?'record':'library')}
+showLinkMode();
 function option(v,t,x){return '<option value="'+E(v)+'"'+(v===x?' selected':'')+'>'+E(t)+'</option>'}
 function empty(t){return '<div class="empty">'+E(t)+'</div>'}
 function warn(list){return (list||[]).map(t=>'<div class="warn">'+E(t)+'</div>').join('')}
@@ -24,7 +48,7 @@ function tile(k,v,n){return '<div class="tile"><b>'+E(k)+'</b><strong>'+E(v)+'</
 function metrics(arr){return '<div class="metrics">'+arr.map(t=>tile(...t)).join('')+'</div>'}
 function simpleTable(head,rows,links=null,linkcol=1){return rows.length?'<div class="tablewrap"><table><thead><tr>'+head.map(x=>'<th scope="col">'+E(x)+'</th>').join('')+'</tr></thead><tbody>'+rows.map((row,ri)=>'<tr>'+row.map((x,i)=>'<td>'+((links&&i===linkcol&&links[ri])?spotifyLink(links[ri],x,row[linkcol+1],x):E(x))+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>':empty('この条件に該当するデータはありません。')}
 function evidence(t,d,tag='実績'){return '<div class="evidence"><span class="chip'+(tag==='年次資料'?' other':'')+'">'+E(tag)+'</span><b>'+E(t)+'</b><small>'+E(d)+'</small></div>'}
-function bars(rows,format=duration){const max=Math.max(1,...rows.map(x=>x[1]));return rows.length?'<div class="bars">'+rows.map(([k,v])=>'<div class="barrow"><span>'+E(k)+'</span><div class="track" aria-hidden="true"><div class="fill" style="width:'+Math.min(100,100*v/max).toFixed(2)+'%"></div></div><span>'+E(format(v))+'</span></div>').join('')+'</div>':empty('表示できる記録はありません。')}
+function bars(rows,format=duration){const max=Math.max(1,...rows.map(x=>x[1]));return rows.length?'<div class="bars">'+rows.map(([k,v])=>'<div class="barrow"><span>'+E(k)+'</span><div class="track" aria-hidden="true"><div class="fill" style="width:'+Math.min(100,100*(v/max)).toFixed(2)+'%"></div></div><span>'+E(format(v))+'</span></div>').join('')+'</div>':empty('表示できる記録はありません。')}
 function clean(s){return String(s).normalize('NFKC').toLocaleLowerCase('ja-JP').trim()}
 function setHead(){const [k,t,n]=cfg[state.page];$('#eyebrow').textContent=k;$('#title').textContent=t;$('#sub').textContent=n;document.querySelectorAll('[data-page]').forEach(b=>{if(b.dataset.page===state.page)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});range.hidden=!['home','ranking','taste'].includes(state.page);range.innerHTML='<label>聴取期間 <select id="period">'+[['all','全期間'],['30','直近30日'],['90','直近90日'],...years.map(y=>['year:'+y,y+' 年']),['custom','期間を指定']].map(([v,t])=>option(v,t,state.period)).join('')+'</select></label><label>開始 <input type="date" id="from" aria-label="開始日" value="'+E(state.start)+'"></label><label>終了 <input type="date" id="to" aria-label="終了日" value="'+E(state.end)+'"></label><span class="hint">日本時間（JST） · 直近＝主要履歴の最終日から</span>'}
 function navigate(p){if(!Object.hasOwn(cfg,p))return;state.page=p;setHead();paint();window.scrollTo({top:0});}
@@ -77,7 +101,7 @@ const choices=[['ms','合計聴取時間'],['ct','正の履歴件数'],['q30','3
 function ranking(a){
  const q=clean(state.q), set=a.tracks.filter(r=>(state.scope==='library'?r.saved:state.scope==='savedPlayed'?r.saved&&r.ms:state.scope==='repeat'?r.days>1:r.ms>0)&&(!q||clean(r.title+' '+r.artist).includes(q))).sort(compare(state.sort));
  const num=30;state.p=Math.max(0,Math.min(state.p,Math.ceil(set.length/num)-1));const first=state.p*num,rows=set.slice(first,first+num);const buttons=pager('rank',state.p,set.length,num);
- return box('お気に入りを探す','曲名リンクはSpotifyへ。曲IDの一致が確定しないものは検索リンクと明示し、詳細は別ボタンで表示します。「お気に入り度」の合成点は使いません。聴く時間が長い曲、別日にも戻る曲、明示的に保存した曲は異なるためです。','<div class="controls"><label>曲名・アーティスト<input type="search" id="q" value="'+E(state.q)+'" placeholder="キーワードで検索"></label><label>対象<select id="scope">'+[['all','聴取実績のある曲'],['repeat','複数日に聴いた曲'],...(L.libOK?[['savedPlayed','保存済み＋期間内聴取'],['library','保存曲すべて（未聴取も含む）']]:[])].map(([v,t])=>option(v,t,state.scope)).join('')+'</select></label><label>並べ替え（降順）<select id="sort">'+choices.map(([v,t])=>option(v,t,state.sort)).join('')+'</select></label><button data-clear>条件を解除</button></div><p class="note" aria-live="polite">'+fmt(set.length)+' 曲 ／ '+E(choices.find(x=>x[0]===state.sort)[1])+'順。同値は聴取時間・正の件数などで整列します。聴取詳細ボタンで集計の根拠を表示。</p>'+(rows.length?'<div class="tablewrap"><table><thead><tr>'+['順','曲 / アーティスト','聴取時間','正の履歴','30秒以上','再聴日数','保存'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,j)=>'<tr><td class="n">'+(first+j+1)+'</td><td>'+tracklink(r,r.title,'tracklink trackrowlink')+'<br><small>'+E(r.artist)+'</small><br><button class="textbtn" data-detail="'+r.id+'">聴取詳細</button></td><td class="n">'+E(duration(r.ms))+'</td><td class="n">'+fmt(r.ct)+' 件</td><td class="n">'+fmt(r.q30)+' 件</td><td class="n">'+fmt(r.repeat)+' 日</td><td>'+(!L.libOK?'不明':r.saved?'<span class="chip">保存済</span>':'未照合')+'</td></tr>').join('')+'</tbody></table></div>'+buttons:empty('該当する曲がありません。期間・対象・キーワードを変更してください。')),'RANKING EXPLORER')}
+ return box('お気に入りを探す','曲名は設定に応じSpotifyアプリまたはWebで曲ページを開きます。小さい代替リンクで開き方を選べます。曲ID未確認は検索のみ。再生はSpotify内で操作してください。「お気に入り度」の合成点は使いません。聴く時間が長い曲、別日にも戻る曲、明示的に保存した曲は異なるためです。','<div class="controls"><label>曲名・アーティスト<input type="search" id="q" value="'+E(state.q)+'" placeholder="キーワードで検索"></label><label>対象<select id="scope">'+[['all','聴取実績のある曲'],['repeat','複数日に聴いた曲'],...(L.libOK?[['savedPlayed','保存済み＋期間内聴取'],['library','保存曲すべて（未聴取も含む）']]:[])].map(([v,t])=>option(v,t,state.scope)).join('')+'</select></label><label>並べ替え（降順）<select id="sort">'+choices.map(([v,t])=>option(v,t,state.sort)).join('')+'</select></label><button data-clear>条件を解除</button></div><p class="note" aria-live="polite">'+fmt(set.length)+' 曲 ／ '+E(choices.find(x=>x[0]===state.sort)[1])+'順。同値は聴取時間・正の件数などで整列します。聴取詳細ボタンで集計の根拠を表示。</p>'+(rows.length?'<div class="tablewrap"><table><thead><tr>'+['順','曲 / アーティスト','聴取時間','正の履歴','30秒以上','再聴日数','保存'].map(t=>'<th>'+t+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,j)=>'<tr><td class="n">'+(first+j+1)+'</td><td>'+tracklink(r,r.title,'tracklink trackrowlink')+'<br><small>'+E(r.artist)+'</small><br><button class="textbtn" data-detail="'+r.id+'">聴取詳細</button></td><td class="n">'+E(duration(r.ms))+'</td><td class="n">'+fmt(r.ct)+' 件</td><td class="n">'+fmt(r.q30)+' 件</td><td class="n">'+fmt(r.repeat)+' 日</td><td>'+(!L.libOK?'不明':r.saved?'<span class="chip">保存済</span>':'未照合')+'</td></tr>').join('')+'</tbody></table></div>'+buttons:empty('該当する曲がありません。期間・対象・キーワードを変更してください。')),'RANKING EXPLORER')}
 function pager(id,p,n,size){return '<div class="pager"><button data-pager="'+E(id)+'" data-step="-1"'+(p===0?' disabled':'')+'>前へ</button><span>'+(n?p+1:0)+' / '+Math.ceil(n/size)+' ページ</span><button data-pager="'+E(id)+'" data-step="1"'+((p+1)*size>=n?' disabled':'')+'>次へ</button></div>'}
 
 
@@ -148,11 +172,178 @@ function taste(a){
  const habits=metrics([['聴いたアーティスト',fmt(a.artists.length)+' 組','曲・名義が判明した正の履歴'],['上位5組の時間比率',pct(totalTop,a.ms),'分母：全正の音楽聴取時間'],['再訪した曲の時間比率',pct(rc,a.ms),'期間内に複数日聴いた曲']])+box('よく聴いたアーティスト','名義は履歴の表記どおり。共同名義や別名義は、推測で同一人物にまとめません。',bars(ar.map(x=>[x.artist,x.ms])),'ARTIST LANDSCAPE')+'<div class="grid">'+box('時間帯ごとの聴取量','終了時刻を日本時間（JST）に換算した4時間帯別。標準endTimeはSpotify公式仕様のUTC、長期tsは時差付きの日時を使用。',bars(hours),'HOUR OF DAY')+box('曜日別の聴取量','正の再生時間を終了日の曜日に集計。曜日の出現回数で割った平均値ではありません。',bars(wd.map((v,i)=>[v+'曜日',a.wd[i]])),'WEEKLY RHYTHM')+'</div>';
  return suppliedGenrePanel()+genrePanel()+recommendationGenrePanel()+(L.files.length?habits+behaviorPanel(a):empty('音楽の聴取履歴が未提供または読取不能のため、聴取実績は集計していません。0時間という意味ではありません。'));
 }
-function feature(id){
+
+function technicalChartState(){
+ state.tech=state.tech||{group:(D.technical?.dashboard?.charts||[])[0]?.group||'音質',grain:'week',window:'all',pages:Object.create(null),points:Object.create(null)};
+ return state.tech;
+}
+function chartNumber(v){return typeof v==='number'&&Number.isFinite(v)&&v>=0?v:null}
+function chartFmt(v,unit=''){const n=chartNumber(v);return n===null?'—':(n>0&&(n<0.000001||n>=1e12)?n.toExponential(3):n.toLocaleString('ja-JP',{maximumFractionDigits:unit==='GB'?6:unit==='%'||unit==='ms'?2:6}))+(unit?' '+unit:'')}
+function chartColor(i,label=''){const common={'24 kb/s':9,'96 kb/s':1,'128 kb/s':7,'160 kb/s':2,'320 kb/s':3,'700 kb/s':4,'1400 kb/s':6,'欠測':10};return 'var(--tech-c'+(Object.hasOwn(common,label)?common[label]:i%10+1)+')'}
+function chartSeries(c){return Array.isArray(c.series)?c.series.filter(s=>s&&typeof s.label==='string'&&Array.isArray(s.values)):[]}
+function chartRange(r){return r?.first&&r?.last?String(r.first).slice(0,10)+' ～ '+String(r.last).slice(0,10)+' JST':'期間未確認'}
+function binEnd(label,grain){
+ const key=String(label);
+ if(grain==='month'&&/^\d{4}-\d{2}$/.test(key)){const d=new Date(key+'-01T00:00:00Z');if(Number.isFinite(d.getTime())){d.setUTCMonth(d.getUTCMonth()+1);d.setUTCDate(d.getUTCDate()-1);return d.getTime()}}
+ if(/^\d{4}-\d{2}-\d{2}$/.test(key)){const d=new Date(key+'T00:00:00Z');if(Number.isFinite(d.getTime())){if(grain==='week')d.setUTCDate(d.getUTCDate()+6);return d.getTime()}}
+ return null;
+}
+function chartView(c){
+ const ui=technicalChartState(),all=Array.isArray(c.labels)?c.labels:[], grain=c.grain;
+ let ids=all.map((_,i)=>i);
+ if(grain&&ui.window!=='all'&&c.range?.last){
+  const last=new Date(String(c.range.last).slice(0,10)+'T00:00:00Z');
+  if(Number.isFinite(last.getTime())){last.setUTCDate(last.getUTCDate()-Number(ui.window)+1);ids=ids.filter(i=>{const end=binEnd(all[i],grain);return end===null||end>=last.getTime()})}
+ }
+ const size=grain?40:20,n=ids.length,totalPages=Math.max(1,Math.ceil(n/size));
+ let page=ui.pages[c.id];if(typeof page!=='number')page=grain?totalPages-1:0;
+ page=Math.max(0,Math.min(totalPages-1,page));ui.pages[c.id]=page;
+ const points=ids.slice(page*size,(page+1)*size);
+ let selected=ui.points[c.id];if(!points.includes(selected))selected=grain?points.at(-1):points[0];ui.points[c.id]=selected;
+ return {points,page,totalPages,n,selected};
+}
+function chartValue(c,s,i){
+ const v=chartNumber(s.values[i]);
+ return v===null?'—':chartFmt(v,c.unit);
+}
+function pointText(c,series,i){
+ const n=chartNumber(c.totals?.[i]);const values=series.map(s=>s.label+' '+chartValue(c,s,i)+(chartNumber(s.counts?.[i])!==null?' ('+fmt(s.counts[i])+' 件)':''));
+ return [String(c.labels[i]),...values,...(n===null?[]:['標本・分母 '+fmt(n)+' 件'])].join('、');
+}
+function pointDetails(c,series,i){
+ if(i===undefined||i===null||!c.labels?.length)return empty('この表示範囲に観測点はありません。');
+ const n=chartNumber(c.totals?.[i]);
+ const hasCounts=series.some(s=>Array.isArray(s.counts));
+ const obs=n===0&&series.every(s=>chartNumber(s.values[i])===null);
+ const rows=series.map(s=>[s.label,chartValue(c,s,i),...(hasCounts?[chartNumber(s.counts?.[i])===null?'—':fmt(s.counts[i])+' 件']:[])]);
+ return '<div class="chart-point-head"><strong>'+E(c.labels[i])+'</strong><span>'+E(n===null?'標本数：未提示':obs?'観測なし（0件）':'標本・分母：'+fmt(n)+' 件')+'</span></div>'+
+ (obs?'<p class="note">この区分に観測された記録はありません。空白を測定値0として扱いません。</p>':'')+
+ simpleTable(['区分','値'+(c.unit?' ('+c.unit+')':''),...(hasCounts?['件数']:[])],rows);
+}
+function chartScale(series,points){
+ let max=0;for(const i of points)for(const s of series){const v=chartNumber(s.values[i]);if(v!==null&&v>max)max=v}
+ if(max<=0)return 1;
+ const magnitude=10**Math.floor(Math.log10(max)),factor=max/magnitude;
+ const step=factor<=1?1:factor<=2?2:factor<=5?5:10;
+ const scale=step*magnitude;return Number.isFinite(scale)?scale:max;
+}
+function chartLegend(series){
+ return '<div class="chart-legend" aria-label="凡例">'+series.map((s,i)=>'<span><i style="--series-color:'+chartColor(i,s.label)+'" aria-hidden="true"></i>'+E(s.label)+'</span>').join('')+'</div>';
+}
+function chartMarkAttrs(c,i,selected,series){
+ return ' data-chart-pick="'+E(c.id)+'" data-point-index="'+i+'" aria-label="'+E(pointText(c,series,i))+'" aria-pressed="'+(i===selected?'true':'false')+'"';
+}
+function horizontalChart(c,series,view){
+ const stacked=c.kind==='stacked',max=stacked?100:chartScale(series,view.points);
+ const rows=view.points.map(i=>{
+  const n=chartNumber(c.totals?.[i]),label=String(c.labels[i]),isEmpty=series.every(s=>chartNumber(s.values[i])===null);
+  const sample=n===null?'':('標本 '+fmt(n)+' 件');
+  let inner='';
+  if(stacked){
+   let offset=0;
+   const segs=series.map((s,j)=>{const v=chartNumber(s.values[i]);if(v===null||v===0)return '';const width=Math.max(0,Math.min(v,100-offset));offset+=width;return width>0?'<span class="chart-segment" style="width:'+width.toFixed(4)+'%;background:'+chartColor(j,s.label)+'" title="'+E(s.label+'：'+chartValue(c,s,i)+(chartNumber(s.counts?.[i])!==null?' / '+fmt(s.counts[i])+' 件':''))+'">'+(width>=15?E(chartFmt(v,'%')):'')+'</span>':''}).join('');
+   inner='<div class="chart-stack">'+segs+'</div>';
+   if(isEmpty)inner='<div class="chart-stack chart-no-observation">観測なし</div>';
+  }else{
+   inner='<div class="bar-groups">'+series.map((s,j)=>{
+    const v=chartNumber(s.values[i]);const width=v===null?0:Math.min(100,100*(v/max));
+    return '<div class="chart-hbar"><span class="chart-track"><i style="width:'+width.toFixed(4)+'%;background:'+chartColor(j,s.label)+'"></i></span><span class="chart-val">'+E(v===null?'—':chartFmt(v,c.unit))+'</span></div>';
+   }).join('')+'</div>';
+  }
+  return '<button type="button" class="chart-row'+(i===view.selected?' chart-selected':'')+'"'+chartMarkAttrs(c,i,view.selected,series)+'><span class="chart-label">'+E(label)+'</span><span class="chart-plots">'+inner+'</span><span class="chart-sample">'+E(sample)+'</span></button>';
+ }).join('');
+ return '<div class="chart-horizontal"><div class="chart-axis"><span>0'+(stacked?'%':'')+'</span><span>'+E(chartFmt(max,stacked?'%':c.unit))+'</span></div>'+rows+'</div>';
+}
+function temporalChart(c,series,view){
+ // SVG viewBox with a scrollable inner canvas: avoid unreadably dense or overflowing layouts.
+ const points=view.points,stacked=c.kind==='stacked',areaW=Math.max(500,points.length*22),left=52,right=18,width=left+areaW+right,height=268,top=20,plotH=190,base=top+plotH;
+ const max=stacked?100:chartScale(series,points),step=areaW/Math.max(1,points.length),bw=Math.max(3,Math.min(36,step*.72)),center=k=>left+(k+.5)*step;
+ const y=v=>base-plotH*(Math.max(0,Math.min(max,v))/max);
+ const grid=[0,.25,.5,.75,1].map(x=>'<g><line x1="'+left+'" x2="'+(width-right)+'" y1="'+y(x*max)+'" y2="'+y(x*max)+'" class="chart-gridline"/><text x="'+(left-7)+'" y="'+(y(x*max)+4)+'" text-anchor="end" class="chart-axislab">'+E(chartFmt(x*max,''))+'</text></g>').join('');
+ let plot='';
+ if(stacked){
+  plot=points.map((i,k)=>{
+   let prev=0;
+   const bars=series.map((s,j)=>{const v=chartNumber(s.values[i]);if(v===null||v<=0)return '';const end=Math.min(100,prev+v),height2=y(prev)-y(end);const r=height2>0?'<rect x="'+(center(k)-bw/2)+'" y="'+y(end)+'" width="'+bw+'" height="'+height2+'" fill="'+chartColor(j,s.label)+'"><title>'+E(pointText(c,series,i))+'</title></rect>':'';prev=end;return r}).join('');
+   return '<g>'+bars+'</g>';
+  }).join('');
+ }else if(c.kind==='line'){
+  for(let j=0;j<series.length;j++){
+   const ss=series[j];let path='',moves=false,markers='';
+   points.forEach((i,k)=>{const v=chartNumber(ss.values[i]);if(v===null){moves=false;return}path+=(moves?' L':' M')+center(k)+','+y(v);moves=true;markers+='<circle cx="'+center(k)+'" cy="'+y(v)+'" r="3" fill="'+chartColor(j,ss.label)+'"/>'});
+   plot+='<path d="'+path+'" fill="none" stroke="'+chartColor(j,ss.label)+'" stroke-width="2.5" vector-effect="non-scaling-stroke"/>'+markers;
+  }
+ }else{
+  plot=points.map((i,k)=>series.map((s,j)=>{const v=chartNumber(s.values[i]);if(v===null)return '';const w=bw/Math.max(1,series.length);return '<rect x="'+(center(k)-bw/2+j*w)+'" y="'+y(v)+'" width="'+Math.max(1,w-1)+'" height="'+Math.max(v===0?0:1,base-y(v))+'" fill="'+chartColor(j,s.label)+'"/>'}).join('')).join('');
+ }
+ const marks=points.map((i,k)=>'<g class="chart-hit'+(i===view.selected?' chart-selected':'')+'" tabindex="0" role="button"'+chartMarkAttrs(c,i,view.selected,series)+'><rect x="'+(left+k*step)+'" y="'+top+'" width="'+step+'" height="'+plotH+'" fill="transparent" class="chart-hitbox"/><title>'+E(pointText(c,series,i))+'</title></g>').join('');
+ const labelStep=Math.max(1,Math.ceil(82/step));
+ const labs=points.map((i,k)=>k%labelStep===0||k===points.length-1?'<text x="'+center(k)+'" y="'+(base+18+(k===points.length-1&&k%labelStep!==0?14:0))+'" class="chart-axislab" text-anchor="middle">'+E(c.labels[i])+'</text>':'').join('');
+ const desc='単位：'+(c.unit||'件')+'。左から右が時間の経過。棒や点を選ぶと値と母数を下に表示。凡例とデータ表を併設。';
+ return '<div class="chart-scroll" tabindex="0" aria-label="時系列グラフ（狭い画面は横にスクロール）"><svg class="chart-svg" viewBox="0 0 '+width+' '+height+'" style="min-width:'+width+'px" role="group" aria-label="'+E(c.title+'。'+desc)+'"><text x="10" y="12" class="chart-axislab">'+E(c.unit||'件')+'</text>'+grid+plot+marks+labs+'</svg></div>';
+}
+function chartDataTable(c,series,view){
+ const rows=view.points.map(i=>[c.labels[i],chartNumber(c.totals?.[i])===null?'—':fmt(c.totals[i])+' 件',...series.map(s=>chartValue(c,s,i)+(chartNumber(s.counts?.[i])===null?'':' / '+fmt(s.counts[i])+' 件'))]);
+ return simpleTable([c.grain?'期間':'区分','標本・分母',...series.map(s=>s.label)],rows);
+}
+function technicalChart(c){
+ const series=chartSeries(c),v=chartView(c),visible=v.points.some(i=>series.some(s=>chartNumber(s.values[i])!==null));
+ const section=(D.technical.sections||[]).some(s=>s.title===c.section);
+ const reportLabel=typeof D.profile==='string'?D.profile:D.profile?.label;
+ const pag=v.totalPages>1?'<div class="pager chart-pager"><button type="button" data-chart-page="'+E(c.id)+'" data-chart-delta="-1"'+(!v.page?' disabled':'')+'>前へ</button><span>'+fmt(v.page+1)+' / '+fmt(v.totalPages)+' ページ（'+fmt(v.n)+' 区分）</span><button type="button" data-chart-page="'+E(c.id)+'" data-chart-delta="1"'+(v.page+1>=v.totalPages?' disabled':'')+'>次へ</button></div>':'';
+ const period=v.points.length?E(c.labels[v.points[0]])+' ～ '+E(c.labels[v.points.at(-1)]):'—';
+ const options=v.points.map(i=>option(String(i),String(c.labels[i]),String(v.selected))).join('');
+ return '<section class="section tech-chart" data-chart-id="'+E(c.id)+'"><div class="chart-head"><div><p class="kicker">'+E(c.group||'技術ログ')+'</p><h2>'+E(c.title)+'</h2></div><span class="chip chart-unit">'+E(c.unit||'単位なし')+'</span></div><p class="note">'+E(c.note||'')+'</p><div class="chart-source"><strong>観測期間 '+E(chartRange(c.range))+'</strong><small>'+E(c.denominator||'分母は記録ごとに異なります。')+'</small>'+(reportLabel?'<small class="chart-report">'+E(reportLabel)+'</small>':'')+'</div>'+
+ (v.points.length&&series.length?chartLegend(series)+(visible?(c.grain||c.kind==='line'?temporalChart(c,series,v):horizontalChart(c,series,v)):empty('この表示範囲に有効な値がありません。空白を0として扱いません。'))+ (c.grain?'<p class="note chart-window">表示：'+period+' · 空白は未観測。観測ビンの単位を変更しても元の数値は再集計しません。</p>':'')+pag+
+ '<div class="chart-inspect"><label>詳細ポイント <select data-chart-select="'+E(c.id)+'">'+options+'</select></label><div class="chart-point" data-chart-detail="'+E(c.id)+'" aria-live="polite">'+pointDetails(c,series,v.selected)+'</div></div><details class="chart-table"><summary>表示範囲のデータ表（'+fmt(v.points.length)+' 区分）</summary>'+chartDataTable(c,series,v)+'</details>':empty('この種類のログは未提供、または集計できる観測がありません。'))+
+ (section?'<div class="chart-actions"><button class="textbtn" type="button" data-chart-section="'+E(c.id)+'">根拠表を開く →</button></div>':'')+'</section>';
+}
+function technicalDashboard(){
+ const z=D.technical||{},dash=z.dashboard,ui=technicalChartState();
+ if(!dash||!Array.isArray(dash.charts))return feature('technical');
+ const charts=dash.charts.filter(c=>c&&typeof c.id==='string');
+ const groups=['音質','回線別の設定','接続と出力','運用品質'];
+ if(!groups.includes(ui.group))ui.group=groups[0];
+ const texts={
+  '音質':'音楽ファイル選択時のビットレートを、分布と時系列で確認。音質設定・実効通信速度・体感音質とは異なります。',
+  '回線別の設定':'Wi-Fi・携帯回線の設定と、取得・キャッシュの記録を別の指標として比較。設定された値が常に実際の再生で選ばれるわけではありません。',
+  '接続と出力':'回線の種類、音声出力経路、再生端末のOSは別イベントの観測です。同一の曲・端末個体・接続先や場所とは断定しません。',
+  '運用品質':'記録された遅延やエラーの種類を比較。観測イベント数であり、リスニング全体の失敗率や曲を押してからの待ち時間ではありません。'
+ };
+ const gh=groups.map(g=>{const n=charts.filter(c=>c.group===g&&(!c.grain||c.grain===ui.grain)).length;return '<button type="button" data-tech-group="'+E(g)+'" aria-pressed="'+(g===ui.group?'true':'false')+'">'+E(g)+' <span class="tech-group-count">'+fmt(n)+'</span></button>'}).join('');
+ const gcharts=charts.filter(c=>c.group===ui.group&&(!c.grain||c.grain===ui.grain)).sort((a,b)=>Number(Boolean(b.grain))-Number(Boolean(a.grain)));
+ const hasTime=charts.some(c=>c.group===ui.group&&c.grain);
+ const choices=hasTime?'<div class="tech-timecontrols"><label>推移の粒度 <select id="tech-grain">'+[['day','日別'],['week','週別'],['month','月別']].map(([v,t])=>option(v,t,ui.grain)).join('')+'</select></label><label>時系列の表示範囲 <select id="tech-window">'+[['all','全観測期間'],['30','直近30日'],['90','直近90日'],['180','直近180日']].map(([v,t])=>option(v,t,ui.window)).join('')+'</select></label><span class="note">技術ログの最終観測日を基準に表示。境界の週・月はビン全体。聴取履歴の期間とは独立。</span></div>':'';
+ const cards=(dash.insights?.length?[...dash.insights,...(z.cards||[]).filter(x=>/音声出力先|再生エラー/.test(x.label))]:z.cards||[]).map(x=>[x.label,x.value,x.detail]);
+ const intro='<section class="section tech-intro"><div class="tech-intro-head"><div><p class="kicker">PLAYBACK LAB / 技術観測</p><h2>再生環境をダッシュボードで確認</h2></div><span class="chip">別ログ集計</span></div><p class="note">観測範囲 '+E(chartRange(dash.range))+'。各ログの観測期間・母数は異なります。データにない音質・機器名・場所は推測しません。</p>'+metrics(cards)+'<p class="note">選択された音源、回線別の設定、音声出力、接続の観測を同じイベントと見なして合算しません。</p></section>';
+ const nav='<section class="section tech-toolbar"><div role="group" aria-label="技術分析グループ" class="tech-groups">'+gh+'</div><p class="note">'+E(texts[ui.group])+'</p>'+choices+'</section>';
+ const grids=gcharts.length?'<div class="tech-charts">'+gcharts.map(technicalChart).join('')+'</div>':empty('このグループの有効な技術ログはありません。');
+ return intro+nav+grids+'<div id="tech-ledger" tabindex="-1"><p class="kicker tech-ledger-title">FIELD LEDGER / 根拠表</p>'+feature('technical',false)+'</div>';
+}
+function selectChartPoint(id,index){
+ const c=(D.technical?.dashboard?.charts||[]).find(x=>x.id===id);if(!c||!Number.isInteger(index))return;
+ const v=chartView(c);if(!v.points.includes(index))return;
+ technicalChartState().points[id]=index;
+ const sec=document.querySelector('[data-chart-id="'+CSS.escape(id)+'"]');if(!sec)return;
+ sec.querySelector('[data-chart-detail]').innerHTML=pointDetails(c,chartSeries(c),index);
+ const select=sec.querySelector('[data-chart-select]');if(select)select.value=String(index);
+ sec.querySelectorAll('[data-chart-pick]').forEach(el=>{const on=Number(el.dataset.pointIndex)===index;el.classList.toggle('chart-selected',on);el.setAttribute('aria-pressed',String(on))});
+}
+function techChartClick(e){
+ const picked=e.target.closest('[data-chart-pick]');if(picked){selectChartPoint(picked.dataset.chartPick,Number(picked.dataset.pointIndex));return true}
+ const b=e.target.closest('button');if(!b)return false;
+ if(b.dataset.techGroup){const ui=technicalChartState();ui.group=b.dataset.techGroup;paint();document.querySelector('[data-tech-group="'+CSS.escape(ui.group)+'"]')?.focus();return true}
+ if(b.dataset.chartPage){const ui=technicalChartState(),id=b.dataset.chartPage;ui.pages[id]=(ui.pages[id]||0)+Number(b.dataset.chartDelta);paint();document.querySelector('[data-chart-page="'+CSS.escape(id)+'"]:not([disabled])')?.focus();return true}
+ if(b.dataset.chartSection){const c=(D.technical?.dashboard?.charts||[]).find(x=>x.id===b.dataset.chartSection);const index=(D.technical.sections||[]).findIndex(s=>s.title===c?.section);if(index>=0){state.activeSections.technical=index;paint();const ledger=$('#tech-ledger');ledger?.scrollIntoView({block:'start'});$('#sectionChoice')?.focus()};return true}
+ return false;
+}
+document.addEventListener('keydown',e=>{const p=e.target.closest?.('g[data-chart-pick]');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();selectChartPoint(p.dataset.chartPick,Number(p.dataset.pointIndex))}});
+
+function feature(id,showCards=true){
  const z=D[id], sections=z.sections||[], active=Math.min(state.activeSections[id]||0,Math.max(0,sections.length-1)), s=sections[active], key=id+':'+active;
  const ncols=s?.columns?.length||0;const query=state.sec[key+'q']||'', src=s?.rows||[],indexed=src.map((r,i)=>({r,i})).filter(x=>!query||clean(x.r.join(' ')).includes(clean(query))),rows=indexed.map(x=>x.r), size=25, p=Math.min(state.sec[key]||0,Math.max(0,Math.ceil(rows.length/size)-1));state.sec[key]=p;
  const selector='<div class="controls"><label>調べたい項目<select id="sectionChoice">'+sections.map((x,i)=>option(String(i),x.title||('項目 '+(i+1)),String(active))).join('')+'</select></label><label>表内検索<input id="fq" type="search" value="'+E(query)+'" placeholder="この表を絞り込む"></label></div>';
- return metrics((z.cards||[]).map(c=>[c.label,c.value,c.detail]))+(s?box('記録を読み解く',id==='technical'?'数値の単位・分母・対象期間は各表の注記を確認してください。セクションごとに対象イベントが異なります。':'推薦の生成だけで再生したとは判断できません。選んだ表ごとの定義・照合条件を確認してください。',selector+'<div class="section-top"><h3>'+E(s.title)+'</h3><span class="chip">'+fmt(rows.length)+' 行</span></div><p class="note">'+E(s.note||'')+'</p>'+simpleTable(s.columns||[],rows.slice(p*size,(p+1)*size),s.trackLinks?indexed.slice(p*size,(p+1)*size).map(x=>s.trackLinks[x.i]):null)+pager(key,p,rows.length,size),id==='technical'?'TECHNICAL OBSERVATIONS':'RECOMMENDATION OBSERVATIONS'):empty('読み取れる資料がありません。'))+warn(z.warnings)
+ return (showCards?metrics((z.cards||[]).map(c=>[c.label,c.value,c.detail])):'')+(s?box('記録を読み解く',id==='technical'?'数値の単位・分母・対象期間は各表の注記を確認してください。セクションごとに対象イベントが異なります。':'推薦の生成だけで再生したとは判断できません。選んだ表ごとの定義・照合条件を確認してください。',selector+'<div class="section-top"><h3>'+E(s.title)+'</h3><span class="chip">'+fmt(rows.length)+' 行</span></div><p class="note">'+E(s.note||'')+'</p>'+simpleTable(s.columns||[],rows.slice(p*size,(p+1)*size),s.trackLinks?indexed.slice(p*size,(p+1)*size).map(x=>s.trackLinks[x.i]):null)+pager(key,p,rows.length,size),id==='technical'?'TECHNICAL OBSERVATIONS':'RECOMMENDATION OBSERVATIONS'):empty('読み取れる資料がありません。'))+warn(z.warnings)
 }
 function guide(){const q=L.quality, w=L.warnings;return sourceInfo('guide')+box('使ったデータ','元データは変更しません。以下は音楽履歴として集計した分割ファイルと、読み取った入力行数です。',simpleTable(['出典','入力行数'],L.files.map(([n,c])=>[n,fmt(c)]))+metrics([['入力した履歴行',fmt(q.raw)+' 件',extended?'長期Audioファイルの入力行。音楽以外・不明を別項目で区別':'通常音楽ファイルの入力行'],...(extended?[['音楽以外',fmt(q.nonMusic)+' 件','ポッドキャスト・オーディオブック等、音楽としては未集計'],['分類できない行',fmt(q.unclassified)+' 件','曲・音楽の証拠が不足。推定で加算しません'],['同一分割の除外',fmt(q.duplicateFiles)+' ファイル','分割ファイルの完全な重複だけ。正当な繰り返しは保持'],['期間が重なる別内容の分割',fmt(S.extended?.overlappingFiles)+' ファイル','重複再生と断定できないため行は保持']]:[]),['再生時間ゼロ',fmt(q.zero)+' 件','正の履歴・順位の対象外'],['日時・時間等が不正',fmt(q.invalid)+' 件','マイナス・欠測などを除外'],['特定できない正の履歴',fmt(q.unknown)+' 件','総量に含むが曲順位には入れない']])+warn(w),'SOURCE LEDGER')+
  box('指標の読み方','',[
@@ -161,15 +352,16 @@ function guide(){const q=L.quality, w=L.warnings;return sourceInfo('guide')+box(
  ['保存・プレイリスト','YourLibraryの現時点のスナップショットとPlaylistファイル。長期は同一曲URIの一致を優先し、同名でも異なるIDは混ぜません。IDなし同士だけは名前・名義で別枠照合します。通常は曲名とアーティスト名の厳密一致のみで、異版を区別できない場合があります。過去の保存日時は判定していません。'],
  ['ジャンル・テンポ・キー','公式Wrappedにある年次順位と平均テンポのみ。ジャンル名称は確認できたものだけ。使用した資料では個別曲のBPM、キー、音響特性の一覧も、ジャンル別の全曲再生時間も確認できないので推定しません。'],
  ['履歴の出典と期間','長期音声履歴がある場合は長期だけを主要集計に使い、通常履歴は重複加算しません。完全に長期観測範囲外の通常履歴も別資料です。動画・ポッドキャスト・オーディオブックと分類不能の行は音楽として足しません。異なる集計対象・期間を混同しません。'],
+  ['Spotifyへの曲リンク','アプリ優先（自動）ではレポート作成時のWindows登録を参照。現在は変更されている可能性があるため、アプリ／Webを明示選択できます。アプリが無ければWebリンクを使用。起動可否の追跡・自動切替・再生操作は行いません。ID不明は検索リンクのみ。'],
   ['推薦と技術ログ','Daylist生成、DJ提供、ファイル選択等は、音楽履歴の再生回数に足しません。推薦と実績の対応が見つかっても、推薦が再生の原因とは限りません。技術ログは観測対象・時刻・取得期間が異なり、実際の品質を保証しません。'],
  ['プライバシーと更新','ブラウザーに読み込むのはローカル集計版のみ。外部API・音源・トラッカー・アカウント連携なし。Spotifyへのリンクは利用者が明示的にクリックしたときだけ外部ページを開きます。曲IDが分からない場合は曲名と名義を検索サービスへ送ります。HTMLには個人の曲名・集計値が入るので共有しないでください。新しいZIPを分析するときは起動EXEのプロファイル管理画面で別のプロファイルを作成します。']
  ].map(([t,n])=>'<details><summary>'+E(t)+'</summary><p class="note">'+E(n)+'</p></details>').join(''),'METHODOLOGY')+
  box('収録範囲と更新','全体のカバレッジは音楽履歴の有効な終了日時から算出。推薦と技術は各表に個別の出典があります。',simpleTable(['項目','内容'],[['主要音楽履歴の観測期間（日本時間）',minDay?minDay+' ～ '+maxDay:'未確認'],['保存ライブラリ',L.libOK?fmt(L.savedRows)+' 入力行 ／ '+fmt(L.saved)+(extended?' 保存曲':' 曲名・名義組'):'未収録／読取不能'],['生成日時（端末時刻）',D.built]]),'COVERAGE')}
-function paint(){const a=agg,p=state.page;let b='';if(['home','taste','ranking'].includes(p)&&(a.reversed||(!state.start||!state.end)&&minDay))b=empty('開始日と終了日を両方指定し、開始日を終了日以前にしてください。');else b=p==='home'?home(a):p==='ranking'?ranking(a):p==='taste'?taste(a):p==='guide'?guide():feature(p);if(!L.files.length&&p==='home')b=empty('音楽の聴取履歴が未提供・読取不能です。0時間という意味ではありません。提供されたレコメンド・技術ログや年次資料を確認できます。');body.innerHTML=(['home','ranking','taste'].includes(p)?sourceInfo(p)+warn(L.warnings):'')+b;}
+function paint(){const a=agg,p=state.page;let b='';if(['home','taste','ranking'].includes(p)&&(a.reversed||(!state.start||!state.end)&&minDay))b=empty('開始日と終了日を両方指定し、開始日を終了日以前にしてください。');else b=p==='home'?home(a):p==='ranking'?ranking(a):p==='taste'?taste(a):p==='guide'?guide():p==='technical'?technicalDashboard():feature(p);if(!L.files.length&&p==='home')b=empty('音楽の聴取履歴が未提供・読取不能です。0時間という意味ではありません。提供されたレコメンド・技術ログや年次資料を確認できます。');body.innerHTML=(['home','ranking','taste'].includes(p)?sourceInfo(p)+warn(L.warnings):'')+b;}
 function showDetail(id,opener){const r=agg.ids.get(id);if(!r)return;const totalSec=Math.floor(r.ms/1000);const exact=Math.floor(totalSec/3600)+' 時間 '+Math.floor(totalSec%3600/60)+' 分 '+(totalSec%60)+' 秒';const labels=[['聴取時間（秒未満切り捨て）',exact],['対象期間',(state.start||'—')+' ～ '+(state.end||'—')],['最初／最後の記録（選択期間内）',r.fs?r.fs+' ／ '+r.ls:'該当なし'],['聴取日数／再聴日数',fmt(r.days)+' 日 ／ '+fmt(r.repeat)+' 日'],['30秒以上の正の履歴',fmt(r.q30)+' 件'],['現在の保存リストとの照合',L.libOK?(r.saved?'保存済として一致':'一致なし'):'未収録・読取不能'],['収録プレイリストとの一致',fmt(r.lists)+(extended?' リスト（曲URIを優先。IDなし同士は名前と名義）':' リスト（名前と名義の一致）')],['曲IDの根拠',r.idSource==='extended'?'長期履歴の曲URI（記録のID）':r.trackId?'ライブラリ・プレイリストの照合':'曲ID未確認（検索）']]; $('#detailBody').innerHTML='<p class="kicker">TRACK EVIDENCE</p><h2 id="dialogTitle">'+E(r.title)+'</h2><p class="sub">'+E(r.artist)+'</p><p style="margin:8px 0">'+tracklink(r,r.trackId?'曲ページを開く':'Spotifyで検索')+'</p>'+metrics([['聴取時間',duration(r.ms),'正の履歴の合計'],['正の履歴',fmt(r.ct)+' 件','完走回数ではありません']])+simpleTable(['根拠','観測内容'],labels)+'<h3 style="margin:14px 0 6px">月ごとの時間</h3>'+bars(Object.entries(r.mm))+'<p class="note">'+E(extended?'出典：長期 Streaming_History_Audio_*、YourLibrary、Playlist*。記録の曲URIがある場合、同名でも異なるIDは別曲として扱います。ID不明は別枠で検索します。':'出典：StreamingHistory_music_*、YourLibrary、Playlist*。履歴に曲IDはなく、同名・同名義の別録音を区別できない場合があります。')+'</p>';detail.showModal();$('#closeDialog').focus()}
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.page||b.dataset.nav){navigate(b.dataset.page||b.dataset.nav);return}if(b.id==='closeDialog'){detail.close();return}if(b.dataset.detail!==undefined){showDetail(Number(b.dataset.detail),b);return}if(b.dataset.clear!==undefined){Object.assign(state,{q:'',sort:'ms',scope:'all',p:0});paint();return}if(b.dataset.pager){const step=Number(b.dataset.step),k=b.dataset.pager;if(k==='rank')state.p+=step;else state.sec[k]+=step;paint();body.querySelector('[data-pager="'+CSS.escape(k)+'"]:not([disabled])')?.focus();return}});
+document.addEventListener('click',e=>{if(techChartClick(e))return;const b=e.target.closest('button');if(!b)return;if(b.dataset.page||b.dataset.nav){navigate(b.dataset.page||b.dataset.nav);return}if(b.id==='closeDialog'){detail.close();return}if(b.dataset.detail!==undefined){showDetail(Number(b.dataset.detail),b);return}if(b.dataset.clear!==undefined){Object.assign(state,{q:'',sort:'ms',scope:'all',p:0});paint();return}if(b.dataset.pager){const step=Number(b.dataset.step),k=b.dataset.pager;if(k==='rank')state.p+=step;else state.sec[k]+=step;paint();body.querySelector('[data-pager="'+CSS.escape(k)+'"]:not([disabled])')?.focus();return}});
 detail.addEventListener('click',e=>{if(e.target!==detail)return;const r=detail.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)detail.close()});
-document.addEventListener('change',e=>{const t=e.target,v=t.value;if(t.id==='period'){state.period=v;if(v==='all'){state.start=minDay;state.end=maxDay}else if(v==='custom'){setHead();$('#from').focus();return}else if(v.startsWith('year:')&&years.includes(v.slice(5))){const y=v.slice(5);state.start=[y+'-01-01',minDay].sort().at(-1);state.end=[y+'-12-31',maxDay].sort()[0]}else if(maxDay){const d=new Date(maxDay+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-Number(v)+1);state.start=[d.toISOString().slice(0,10),minDay].sort().at(-1);state.end=maxDay}update()}else if(t.id==='from'||t.id==='to'){state.period='custom';state[t.id==='from'?'start':'end']=v;update()}else if(t.id==='sort'||t.id==='scope'){state[t.id]=v;state.p=0;paint();$('#'+t.id)?.focus()}else if(t.id==='sectionChoice'){state.activeSections[state.page]=Number(v);paint();$('#sectionChoice').focus()}});
+document.addEventListener('change',e=>{const t=e.target,v=t.value;if(t.dataset.chartSelect){selectChartPoint(t.dataset.chartSelect,Number(v));return}if(t.id==='tech-grain'||t.id==='tech-window'){const ui=technicalChartState();ui[t.id==='tech-grain'?'grain':'window']=v;ui.pages=Object.create(null);ui.points=Object.create(null);paint();document.getElementById(t.id)?.focus();return}if(t.id==='period'){state.period=v;if(v==='all'){state.start=minDay;state.end=maxDay}else if(v==='custom'){setHead();$('#from').focus();return}else if(v.startsWith('year:')&&years.includes(v.slice(5))){const y=v.slice(5);state.start=[y+'-01-01',minDay].sort().at(-1);state.end=[y+'-12-31',maxDay].sort()[0]}else if(maxDay){const d=new Date(maxDay+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-Number(v)+1);state.start=[d.toISOString().slice(0,10),minDay].sort().at(-1);state.end=maxDay}update()}else if(t.id==='from'||t.id==='to'){state.period='custom';state[t.id==='from'?'start':'end']=v;update()}else if(t.id==='link-mode'){applyLinkMode(v)}else if(t.id==='sort'||t.id==='scope'){state[t.id]=v;state.p=0;paint();$('#'+t.id)?.focus()}else if(t.id==='sectionChoice'){state.activeSections[state.page]=Number(v);paint();$('#sectionChoice').focus()}});
 function searchInput(t){const id=t.id, pos=t.selectionStart;if(id==='q'){state.q=t.value;state.p=0}else if(id==='fq'){const k=state.page+':'+(state.activeSections[state.page]||0);state.sec[k+'q']=t.value;state.sec[k]=0}else return;paint();const n=$('#'+id);n.focus();try{n.setSelectionRange(pos,pos)}catch{}}
 document.addEventListener('input',e=>{if(!e.isComposing)searchInput(e.target)});document.addEventListener('compositionend',e=>{if(e.target.id==='q'||e.target.id==='fq')searchInput(e.target)});
 setHead();paint();

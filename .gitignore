@@ -44,6 +44,7 @@ __pycache__/
 !/docs/assets/overview.png
 !/docs/assets/ranking.png
 !/docs/assets/technical.png
+!/docs/assets/technical-connections.png
 *.svg
 !/docs/assets/atlas-banner.svg
 *.ico

@@ -57,14 +57,44 @@ def fixture(root):
     write(account,"StreamingHistory_music_1.json",rows[(len(rows)-1)//2:])
     write(account,"Wrapped2025.json",{"topGenres":{"topGenres":["ambient","dream pop","instrumental","minimal techno","synthwave"],"totalNumGenres":87},"party":{"weightedMsAvgTempo":112.4}})
     all_technical={name:[] for name in SOURCES}
-    tech_date=lambda i:(base+timedelta(days=i%300,hours=i%24)).isoformat()+"Z"
-    all_technical["AudioFileSelection"]=[{"timestamp_utc":tech_date(i),"context_os_name":rng.choice(["windows","ios","android"]),"message_bitrate":rng.choices([96000,160000,320000],[18,51,31])[0],"message_target_bitrate":160000,"message_strategy_name":"best matching bitrate"} for i in range(460)]
-    all_technical["AudioStreamingSettingsReport"]=[{"timestamp_utc":tech_date(i),"message_play_bitrate_wifi":320000,"message_play_bitrate_cellular":160000} for i in range(65)]
-    all_technical["AudioRouteSegmentEnd"]=[{"timestamp_utc":tech_date(i),"message_current_route_type":rng.choice(["BluetoothA2DPOutput","Speaker","Headphones"])} for i in range(250)]
-    all_technical["ConnectionInfo"]=[{"timestamp_utc":tech_date(i),"message_reachability_type":rng.choice(["wlan","ethernet","4g","5g"])} for i in range(290)]
-    all_technical["RawCoreStream"]=[{"timestamp_utc":tech_date(i),"message_media_type":"audio","context_os_name":rng.choice(["windows","ios","android"]),"message_content_uri":tracks[i%len(tracks)][2],"message_ms_played":rng.randrange(70_000,245_000)} for i in range(380)]
+    # Independent synthetic technical observations. They do not infer a single connection chain.
+    tech_date=lambda i:(base+timedelta(days=183+i%90,hours=i%24)).isoformat()+"Z"
+    rate_opts=[96000,160000,320000,700000]
+    os_names=["windows","ios","android"]
+    routes={"windows":["Speaker","display_device-display_device","Headphones"],"ios":["BluetoothA2DPOutput","Speaker","Receiver"],"android":["BluetoothA2DPOutput","Headphones","Speaker"]}
+    for i in range(720):
+        osname=os_names[i%3];day=i%90
+        weights=([69,24,6,1] if day<30 else [26,55,17,2] if day<60 else [14,26,55,5])
+        bitrate=rng.choices(rate_opts,weights)[0] if i%47 else None
+        target=[96000,160000,320000][min(2,day//30)]
+        all_technical["AudioFileSelection"].append({"timestamp_utc":tech_date(i),"context_os_name":osname,"message_bitrate":bitrate,"message_target_bitrate":target,"message_strategy_name":rng.choice(["best matching bitrate","best matching bitrate","cached file","offlined file"])})
+    for i in range(132):
+        osname=os_names[i%3];wifi=rng.choice([320000,320000,700000,160000]);mobile=rng.choice([96000,96000,160000,320000])
+        all_technical["AudioStreamingSettingsReport"].append({"timestamp_utc":tech_date(i),"context_os_name":osname,"message_play_bitrate_wifi":wifi,"message_play_bitrate_cellular":mobile,"message_user_selected_play_bitrate_wifi":0 if i%7==0 else wifi,"message_user_selected_play_bitrate_cellular":-1 if i%13==0 else mobile})
+    for i in range(350):
+        osname=os_names[i%3];current=rng.choices(routes[osname],[65,24,11])[0]
+        previous=routes[osname][(i+1)%3]
+        all_technical["AudioRouteSegmentEnd"].append({"timestamp_utc":tech_date(i),"context_os_name":osname,"message_current_route_type":current,"message_previous_route_type":previous,"message_reason":"route_change" if i%8==0 else "end_song"})
+    for i in range(390):
+        osname=os_names[i%3];net=rng.choices(["wlan","ethernet","4g","5g"],[55,40 if osname=="windows" else 2,25,17])[0]
+        all_technical["ConnectionInfo"].append({"timestamp_utc":tech_date(i),"context_os_name":osname,"message_reachability_type":net,"message_ipv6_failed":i%17==0})
+    for i in range(480):
+        osname=os_names[i%3];b=rng.randrange(100_000,3_000_000);network=i%5
+        dd={"timestamp_utc":tech_date(i),"context_os_name":osname,"message_bitrate":rng.choice(rate_opts),"message_bytes_from_cdn":b,"message_bytes_from_cache":b//2,"message_bytes_from_ap":0,"message_cdn_initial_latency":rng.randrange(12,420),"message_bytes_from_ethernet":0,"message_bytes_from_wifi":0,"message_bytes_from_carrier":0,"message_bytes_from_unknown":0}
+        if network==0:dd["message_bytes_from_ethernet"]=b
+        elif network==1:dd["message_bytes_from_carrier"]=b
+        elif network==2 or network==3:dd["message_bytes_from_wifi"]=b
+        else:dd["message_bytes_from_wifi"]=b//2;dd["message_bytes_from_carrier"]=b//2
+        if i%53==0:dd.pop("message_bytes_from_unknown")
+        all_technical["Download"].append(dd)
+    all_technical["RawCoreStream"]=[{"timestamp_utc":tech_date(i),"message_media_type":"audio","context_os_name":rng.choice(os_names),"message_content_uri":tracks[i%len(tracks)][2],"message_ms_played":rng.randrange(70_000,245_000)} for i in range(380)]
     all_technical["AudioResolve"]=[{"timestamp_utc":tech_date(i),"message_latency_ms":rng.randrange(10,180)} for i in range(160)]
     all_technical["PlaybackError"]=[{"timestamp_utc":tech_date(i),"message_fatal":i%4==0} for i in range(6)]
+    all_technical["ConnectTransferResult"]=[{"timestamp_utc":tech_date(i),"context_os_name":rng.choice(os_names),"message_device_type":rng.choice(["computer","speaker","cast_video"]),"message_result":"failure" if i%9==0 else "success","message_target_device_is_local":i%6!=0,"message_duration":rng.randrange(100,2600)} for i in range(44)]
+    if "IosAudioSessionInterruption" in all_technical:
+        all_technical["IosAudioSessionInterruption"]=[{"timestamp_utc":tech_date(i),"context_os_name":"ios","message_interruption_type":"began" if i%2==0 else "ended","message_reason":"routeDisconnected" if i%5==0 else "default","message_should_resume":i%5!=0} for i in range(18)]
+    if "DeadEndsPlaybackTimeoutEvent" in all_technical:
+        all_technical["DeadEndsPlaybackTimeoutEvent"]=[{"timestamp_utc":tech_date(i),"context_os_name":"windows","message_signal":rng.choice(["stuck","slow","recovered"])} for i in range(10)]
     for name,items in all_technical.items():write(tech,name+".json",items)
     write(tech,"DaylistGenerated.json",[{"timestamp_utc":tech_date(i),"message_tracks":[tracks[(i+j)%len(tracks)][2] for j in range(15)],"message_recsplanation_terms":["ambient","instrumental","focus"] if i%3 else ["synthwave","dream pop"],"message_title_terms":["sample"],"message_title_concepts":["spotify:concept:DEMOONLY"]} for i in range(55)])
     write(tech,"DJTrackServed.json",[{"timestamp_utc":tech_date(i),"message_track_uri":tracks[(i+7)%len(tracks)][2]} for i in range(90)])
@@ -80,7 +110,7 @@ def main():
         sample=Path(td)
         count=fixture(sample)
         report=sample/"synthetic.html"
-        report.write_text(render(sample,profile="DEMO / 合成サンプル（個人データなし）"),encoding="utf-8")
+        report.write_text(render(sample,profile="DEMO / 合成サンプル（個人データなし・アプリ判定モック）",spotify_app={"registered":True,"status":"registered"}),encoding="utf-8")
         embedded=json.loads(report.read_text("utf-8").split('<script id="dataset" type="application/json">',1)[1].split("</script>",1)[0])
         assert embedded["listen"]["quality"]["raw"]==count and embedded["listen"]["source"]["primary"]=="extended" and embedded["listen"]["source"]["standard"]["outside"]["rows"]==1 and "genreReference" not in embedded and "genreReferences" not in embedded
         with sync_playwright() as pw:
@@ -90,15 +120,22 @@ def main():
             page.on("pageerror",lambda e:errors.append(str(e)))
             page.on("request",lambda r:outside.append(r.url) if not r.url.startswith(("file:","data:","about:")) else None)
             page.goto(report.as_uri())
-            for view,theme,name in [("home","dark","overview"),("ranking","light","ranking"),("technical","dark","technical")]:
+            for view,theme,name in [("home","dark","overview"),("ranking","light","ranking"),("technical","dark","technical"),("technical","light","technical-connections")]:
                 page.select_option("#theme",theme);page.locator('[data-page="'+view+'"]').click()
                 assert "合成サンプル" in page.locator("#profile").inner_text()
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth+1")
+                if name=="technical":
+                    assert page.locator('[data-chart-id="bitrate_week"] .chart-svg').count()==1
+                    page.locator('[data-chart-id="bitrate_week"]').evaluate('(el)=>el.scrollIntoView({block:"start"})')
+                if name=="technical-connections":
+                    page.locator('[data-tech-group="接続と出力"]').click()
+                    page.locator('[data-chart-id="output_os"]').evaluate('(el)=>el.scrollIntoView({block:"start"})')
+                page.mouse.move(0,0)
                 page.screenshot(path=str(dest/(name+".png")))
             assert not errors and not outside,(errors,outside)
             # Optional local verification of the self-contained SVG art (not an additional committed asset).
             page.goto((dest/"atlas-banner.svg").as_uri())
             page.screenshot(path=str(sample/"banner-preview.png"))
             ctx.close();browser.close()
-    print("Prepared 3 real app screenshots from synthetic-only deterministic fixtures; no external requests.")
+    print("Prepared 4 real app screenshots from synthetic-only deterministic fixtures; no external requests.")
 if __name__=="__main__":main()

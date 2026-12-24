@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.5/Listening-Atlas-2.5-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.5）</strong></a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.6/Listening-Atlas-2.6-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.6）</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5">リリースノート・SHA-256</a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6">リリースノート・SHA-256</a>
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 | **曲ランキング** | 期間・年と曲名・アーティストで絞り込み。聴取時間、履歴件数、30秒以上の記録、再聴日数、保存曲を比較 |
 | **嗜好・ジャンル** | アーティストの傾向、年別 Wrapped のジャンル順位、Daylist の選曲理由 |
 | **レコメンド** | Daylist・DJ・Release Radar の推薦枠、保存曲や技術ログ上の再生記録との一致 |
-| **技術ログ** | 選択された音質、端末、音声出力、接続、再生エラーなどの記録。分母・単位・期間も確認 |
+| **技術ログ** | 最大14種のグラフ（時系列粒度別を含む）で音質推移（日・週・月）、希望値と選択値、OS・回線ごとの設定、接続・出力経路、取得量、遅延・エラーを比較。根拠表・分母・単位・期間も確認 |
 | **資料と定義** | 集計に使ったファイル、対象範囲、指標の意味、未収録や不明な情報の説明 |
 
 <table>
@@ -42,19 +42,42 @@
   </tr>
   <tr>
     <td align="center"><strong>お気に入りを掘り下げる</strong><br><sub>指標を選び、曲の根拠を確認</sub></td>
-    <td align="center"><strong>再生環境を読み解く</strong><br><sub>音質や接続の記録を比較</sub></td>
+    <td align="center"><strong>再生環境を読み解く</strong><br><sub>週別の選択音質・観測分母を確認</sub></td>
   </tr>
 </table>
 
+<img src="docs/assets/technical-connections.png" alt="接続と出力：OS別の音声出力経路とSpotifyサーバー接続種別、母数付きのグラフ" width="100%">
+
+<p align="center"><sub>技術グラフも同じ合成サンプル（個人データなし）。音声出力とサーバー接続はそれぞれのログの観測を別に表示しています。</sub></p>
+
 - ライト・ダーク・システムテーマに対応。レポートごとの選択を保持。
 - 複数のエクスポートを独立したプロファイルとして管理。同じ画面の多重起動を防止。
-- 曲名クリックで Spotify の曲ページ、または ID 未確認の場合は明示された検索ページを開けます。自動再生は行いません。
+- 曲名クリックで Spotify アプリまたは Web の曲ページを開けます。既定の「自動」は**レポート生成時にWindowsで正規アプリの登録が確認できた場合だけ**アプリ優先。アプリ／Webの明示選択は保持され、すぐ横の代替リンクでも開けます。ID未確認は Web 検索のみです。
+
+## 技術ログをもっと読みやすく
+
+技術ログタブは4つのグループに分かれています。グラフ上の区分をクリック（またはキーボード選択）すると、その点の件数と分母が表示されます。データ表と根拠表へも移動できます。
+
+| グループ | 分かること |
+| :--- | :--- |
+| 音質 | 実際に選択された音源のビットレートと希望値、OS別分布、日・週・月の推移。時系列の表示範囲は技術ログの日付を基準に変更可能。 |
+| 回線別の設定 | Wi-Fi／携帯回線、OSごとの希望設定・実効設定。利用者の指定、指定なし、自動設定を区別。 |
+| 接続と出力 | 有線・無線・携帯回線、Bluetooth等の出力経路、同一Download行の回線別取得量、Spotify Connectの引き継ぎ先種別。 |
+| 運用品質 | 記録された遅延の中央値・95%点やエラー・タイムアウト・中断などの観測件数。 |
+
+**ビットレートは選択ファイルの値で、実際の音質・コーデック・通信速度とは別です。** 音声出力経路と回線は別イベントの観測であり、ログにない機器名・場所・実際の音の到達先を推定しません。技術ログ内でも期間・分母は異なり、長期聴取履歴への加算はしません。未観測（空白）と実測の0は区別します。
+
+### 曲の開き方
+
+画面右上の **「曲を開く」** で自動／Spotifyアプリ／Webブラウザーを選択できます。「自動」で登録が不明・未確認ならWebを主リンクにします。Spotifyがインストールされている場合は、**「アプリで開く」** を選んでください。登録状態が作成後に変わった場合も手動選択できます。
+
+ブラウザーに外部アプリの起動確認が表示される場合があります。アプリ起動の成功は追跡せず、時間差の自動フォールバックは行いません。Spotifyの曲ページを開いた後の再生操作はSpotifyアプリ内で行ってください。
 
 ## はじめ方
 
 ### 1. アプリを準備
 
-[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
+[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
 
 | 動作環境 | 要件 |
 | :--- | :--- |
@@ -95,7 +118,7 @@ Spotify の [プライバシー設定・データ権利について](https://sup
 | 曲ID・再生行動 | 長期では記録の曲URIで同名異版を区別。ID未確認は検索リンクとして表示。スキップ・シャッフル等はフラグが観測された音楽行を分母にし、再生0msも観測の母数に含めます。 |
 | Wrapped | Spotify の年別順位を表示。元データに名称がない概念 ID は、Daylist の同一 ID に名称が一意に対応する場合のみ補完します。本人提供の公式画面を利用した補完は、年・根拠・対応条件を区別します。 |
 | 推薦 | 推薦枠に出た曲と、実際の記録に同じ ID がある曲を区別。推薦が再生の原因だったとは断定しません。 |
-| 音質 | 技術ログに記録された選択ビットレートなど。実効通信速度や体感音質とは異なります。 |
+| 音質 | 技術ログに記録された選択ビットレートなど。希望値・設定、実効通信速度や体感音質とは異なります。音質の変化は観測件数比であり、聴取時間比とは異なります。 |
 
 データの種類ごとに収録期間や集計の対象が異なります。実測値が存在しない BPM・キー・ジャンル等を推定で作ることはありません。
 
@@ -105,7 +128,7 @@ Spotify の [プライバシー設定・データ権利について](https://sup
 
 - 分析に必要な JSON のみ一時処理し、処理終了時に一時データを削除します。元の ZIP は変更しません。長期ログのIPアドレス・国・ユーザー名・ユーザーエージェント等を集計HTMLへ収録しません。
 - ユーザー別の LocalAppData 下に、インストール・プロファイルごとに独立した集計 HTML と設定を保存します。
-- 外部 API にデータを送信せず、Spotify ページを開くのは利用者がリンクを押した場合だけです。Spotify の検索リンクを押すと曲名・名義が送信されます。ブラウザー自身の通信は別扱いです。
+- 外部 API にデータを送信せず、Spotify の曲ページまたは検索ページを開くのは利用者の明示操作時のみです。WindowsのURI登録を読み取るだけで、設定変更・再生操作・音源取得は行いません。検索リンクを押すと曲名と名義がSpotifyに送信されます。ブラウザーやSpotify自身の通信は別扱いです。
 - レポートには個人的な音楽嗜好が含まれます。共有や Git への登録を避けてください。
 
 <details>
@@ -120,8 +143,9 @@ Spotify のアカウントデータ・長期ストリーミング履歴・技術
 | 分析対象の展開 JSON | 1ファイル 96 MiB、通常＋技術計 192 MiB、長期計 256 MiB |
 | 圧縮率 | 1 MiB 超の場合 500 倍 |
 | JSON 構造 | 1ファイル 300万、通常＋技術計 1,000万、長期計 1,500万構造要素まで |
+| 技術ログの集計規模 | 音質の正の値128種類、各ログ4,000観測日、1集計表120,000セル |
 
-安全上の制限を超えた場合はエラーを表示し、既存プロファイルを変更しません。分析対象外の JSON はファイル名の分類のみ行います。以前のレポートを最新形式で表示したい場合は、元 ZIP を新規インポートしてください。単一音楽行は0ms〜24時間・1970〜2100年の有効日時を対象とし、異常値は推定補完しません。
+安全上の制限を超えた場合はエラーを表示し、既存プロファイルを変更しません。技術ログのみが集計上限を超える場合は、技術ログZIPを外した2種類を新規インポートできます。分析対象外の JSON はファイル名の分類のみ行います。以前のレポートを最新形式で表示したい場合は、元 ZIP を新規インポートしてください。単一音楽行は0ms〜24時間・1970〜2100年の有効日時を対象とし、異常値は推定補完しません。
 
 </details>
 
@@ -156,10 +180,11 @@ python -B scripts/bundle_runtime.py
 
 ランタイム生成はインストール済み CPython から対象ファイルをコピーするだけで、自動ダウンロードは行いません。既存のランタイムがある場合は停止します。
 
-README のサンプル画面は Python の Playwright とローカル Microsoft Edge を使用し、以下で再生成できます。合成データだけを使用し、Spotify 等への通信は行いません。
+README のサンプル画面と4画面幅・2テーマのUI検証は Python の Playwright とローカル Microsoft Edge を使用します。合成データ・モックのアプリ登録判定だけを使用し、Spotifyへの通信・曲リンク実起動・再生は行いません。
 
 ```powershell
 python -B scripts/make_demo.py
+python -B scripts/qa_ui.py
 ```
 
 再配布時は [第三者コンポーネントの通知](THIRD_PARTY_NOTICES.md)、[第三者ライセンス資料](third-party-notices/)、CPython の元の `runtime/LICENSE.txt` を保持してください。第三者のライセンスはアプリ本体のライセンスを定めるものではありません。
@@ -170,16 +195,17 @@ python -B scripts/make_demo.py
 
 | バージョン | 主な変更 |
 | :--- | :--- |
-| [**v2.5**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) | 長期ストリーミング履歴ZIP対応、3種インポート、重複加算防止、年別分析、曲URI、観測された再生行動、JST |
+| [**v2.6**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) | 技術データ最大14グラフ・31根拠表（ログに応じて変動）、日週月の推移、回線・出力、Spotifyアプリ／Webリンクの選択 |
+| [v2.5](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) | 長期ストリーミング履歴ZIP対応、3種インポート、重複加算防止、年別分析、曲URI、観測された再生行動、JST |
 | [v2.4](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.4) | 年別 Wrapped と本人提供画面を根拠別に扱うジャンル補完、第三者通知付き Windows x64 配布 |
 | v2.3 | ランチャー・同一レポートの多重起動防止、プロファイル分離 |
 | v2.2 | 独自アイコン、複数年の Wrapped に対応 |
 
-**v2.5 配布ファイル**: [Listening-Atlas-2.5-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.5/Listening-Atlas-2.5-Windows-x64.zip)
+**v2.6 配布ファイル**: [Listening-Atlas-2.6-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.6/Listening-Atlas-2.6-Windows-x64.zip)
 
-配布ZIPのサイズとSHA-256は [v2.5 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
+配布ZIPのサイズとSHA-256は [v2.6 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
 
-v2.4は旧2種ZIPに対応した版として、既存Releaseに保存されています。
+v2.5以前のZIPは従来のReleaseに保存されています。
 
 ---
 

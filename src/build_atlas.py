@@ -57,9 +57,16 @@ def normalize_references(reference, wrapped):
         out.append(r)
     return legacy,out
 
-def render(root,inventory=None,profile=None,genre_reference=None):
+def render(root,inventory=None,profile=None,genre_reference=None,spotify_app=None):
+    # Read Windows protocol registration only; no player activation. Tests/demo can pass a mock.
+    if spotify_app is None:
+        from spotify_links import detect
+        spotify_app=detect()
+    registered=spotify_app.get("registered") if isinstance(spotify_app,dict) else None
+    if registered is not True and registered is not False: registered=None
+    app_status={"registered":registered,"status":"registered" if registered is True else "unregistered" if registered is False else "unknown"}
     data={"listen":listening(root), "recommendations":feature("recommendations",root),"technical":feature("technical",root,inventory), "profile":profile,
-          "built":datetime.now().astimezone().isoformat(timespec="minutes")}
+          "built":datetime.now().astimezone().isoformat(timespec="minutes"),"spotifyApp":app_status}
     if genre_reference is not None:
         legacy,refs=normalize_references(genre_reference,data["listen"]["wrapped"])
         if legacy:data["genreReference"]=refs[0]

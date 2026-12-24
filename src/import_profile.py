@@ -50,7 +50,8 @@ def main():
     except Exception as e:
         # zip_import's domain error can provide a reviewed fixed explanation via a safe_message attribute.
         from zip_import import ImportZipError
-        message=str(e) if isinstance(e,ImportZipError) else None
+        from technical import TechnicalLimitError
+        message=str(e) if isinstance(e,(ImportZipError,TechnicalLimitError)) else None
         print(message if isinstance(message,str) and len(message)<400 else "インポートできませんでした。Spotifyの書き出しZIPの種類、破損、重複、サイズ制限、空き容量をご確認ください。既存のプロファイルは変更していません。")
         return 1
 if __name__=="__main__":sys.exit(main())
