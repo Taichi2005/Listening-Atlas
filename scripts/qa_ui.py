@@ -69,7 +69,7 @@ def main():
                 pg,err,net=setup_page(ctx,reports["unknown"])
                 for theme in ("dark","light"):
                     pg.select_option("#theme",theme)
-                    for tab in ("home","ranking","taste","recommendations","technical","guide"):
+                    for tab in ("home","ranking","taste","discovery","recommendations","technical","guide"):
                         pg.locator('[data-page="'+tab+'"]').click();layout_ok(pg)
                     pg.locator('[data-page="technical"]').click()
                     pg.locator('[data-tech-group="音質"]').click()

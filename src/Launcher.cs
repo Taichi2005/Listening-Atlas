@@ -78,7 +78,7 @@ static class Atlas {
  }
  [STAThread] public static int Main(string[] args) {
    try {
-     if(args.Length==1&&args[0]=="--validate"){return File.Exists(Runtime)&&File.Exists(Path.Combine(Home,"import_profile.py"))&&File.Exists(Path.Combine(Home,"atlas.ico"))&&File.Exists(Path.Combine(Home,"atlas-icon.png"))?0:2;}
+     if(args.Length==1&&args[0]=="--validate"){return File.Exists(Runtime)&&File.Exists(Path.Combine(Home,"import_profile.py"))&&File.Exists(Path.Combine(Home,"discovery.py"))&&File.Exists(Path.Combine(Home,"discovery_evaluation.py"))&&File.Exists(Path.Combine(Home,"discovery_ui.js"))&&File.Exists(Path.Combine(Home,"atlas.ico"))&&File.Exists(Path.Combine(Home,"atlas-icon.png"))?0:2;}
      if(args.Length==1&&args[0]=="--verify-icon"){return WindowIcon.Apply(SingleInstance.BrowserPath(ProfileRoot(),PrivateFile),false)?0:2;}
      if(args.Length==2&&args[0]=="--report-window-count"){var found=WindowIcon.Discover(SingleInstance.BrowserPath(ProfileRoot(),ReportFile(args[1])));return found.Reliable?found.Windows.Length:100;}
      WindowIcon.SetManagerIdentity();

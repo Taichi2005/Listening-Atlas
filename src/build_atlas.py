@@ -57,7 +57,24 @@ def normalize_references(reference, wrapped):
         out.append(r)
     return legacy,out
 
-def render(root,inventory=None,profile=None,genre_reference=None,spotify_app=None):
+def profile_discovery_scope(value=None):
+    """Local preference namespace, never derived from an account or personal identifier."""
+    return value if isinstance(value,str) and re.fullmatch(r"[0-9a-f]{32}",value) else os.urandom(16).hex()
+
+def discovery_bundle(root):
+    """Share the bounded raw timeline for the current ranking and historical evaluation."""
+    import discovery
+    from discovery_evaluation import evaluate_loaded
+    try:
+        timeline=discovery.load_timeline(root)
+    except discovery.TooLarge:
+        return discovery.unavailable(),{"available":False,"period":"","samples":0,"results":[],"reason":"発掘用の記録が安全上限を超えたため評価を行いません。","note":"他タブは通常の集計を保持します。"}
+    model=discovery.build(root,timeline=timeline)
+    if not model.get("summary",{}).get("available"):
+        return model,{"available":False,"period":"","samples":0,"results":[],"reason":"発掘用の集計が利用できないため評価を行いません。","note":"他タブの記録とは分けて表示しています。"}
+    return model,evaluate_loaded(timeline)
+
+def render(root,inventory=None,profile=None,genre_reference=None,spotify_app=None,discovery_scope=None):
     # Read Windows protocol registration only; no player activation. Tests/demo can pass a mock.
     if spotify_app is None:
         from spotify_links import detect
@@ -65,16 +82,22 @@ def render(root,inventory=None,profile=None,genre_reference=None,spotify_app=Non
     registered=spotify_app.get("registered") if isinstance(spotify_app,dict) else None
     if registered is not True and registered is not False: registered=None
     app_status={"registered":registered,"status":"registered" if registered is True else "unregistered" if registered is False else "unknown"}
-    data={"listen":listening(root), "recommendations":feature("recommendations",root),"technical":feature("technical",root,inventory), "profile":profile,
+    model,evaluation=discovery_bundle(root)
+    scope=profile_discovery_scope(discovery_scope)
+    data={"discovery":model, "discoveryEvaluation":evaluation, "discoveryScope":scope, "listen":listening(root), "recommendations":feature("recommendations",root),"technical":feature("technical",root,inventory), "profile":profile,
           "built":datetime.now().astimezone().isoformat(timespec="minutes"),"spotifyApp":app_status}
     if genre_reference is not None:
         legacy,refs=normalize_references(genre_reference,data["listen"]["wrapped"])
         if legacy:data["genreReference"]=refs[0]
         else:data["genreReferences"]=refs
+    return render_payload(data)
+
+def render_payload(data):
+    """Build a self-contained HTML from an existing validated aggregate, without re-reading raw logs."""
     payload=json.dumps(data,ensure_ascii=False,separators=(",",":"),allow_nan=False)
     payload=payload.replace("&",r"\u0026").replace("<",r"\u003c").replace(">",r"\u003e").replace("\u2028",r"\u2028").replace("\u2029",r"\u2029")
     template=(HERE/"shell.html").read_text(encoding="utf-8-sig")
-    values={"__ICON_PNG__":base64.b64encode((HERE/"atlas-icon.png").read_bytes()).decode("ascii"),"/*__STYLE__*/":(HERE/"style.css").read_text(encoding="utf-8-sig"),"/*__APP__*/":(HERE/"ui.js").read_text(encoding="utf-8-sig"),"__ATLAS_JSON__":payload}
+    values={"__ICON_PNG__":base64.b64encode((HERE/"atlas-icon.png").read_bytes()).decode("ascii"),"/*__STYLE__*/":(HERE/"style.css").read_text(encoding="utf-8-sig"),"/*__APP__*/":(HERE/"ui.js").read_text(encoding="utf-8-sig"),"/*__DISCOVERY_UI__*/":(HERE/"discovery_ui.js").read_text(encoding="utf-8-sig"),"__ATLAS_JSON__":payload}
     return re.sub("|".join(re.escape(k) for k in values),lambda m:values[m.group()],template)
 
 if __name__=="__main__":

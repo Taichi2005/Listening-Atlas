@@ -35,7 +35,7 @@
     <text x="72" y="173" fill="#d6e8d5" font-size="28" font-weight="500">聴いた音楽を、データで読み解く。</text>
     <text x="72" y="208" fill="#a8baaa" font-size="16">SpotifyのエクスポートZIPから、自分だけの分析レポートを。</text>
     <g font-size="13" font-weight="600">
-      <rect x="72" y="235" width="84" height="28" rx="14" fill="#c4ee8b"/><text x="114" y="254" text-anchor="middle" fill="#193629">v2.7</text>
+      <rect x="72" y="235" width="84" height="28" rx="14" fill="#c4ee8b"/><text x="114" y="254" text-anchor="middle" fill="#193629">v2.8</text>
       <rect x="166" y="235" width="136" height="28" rx="14" fill="#284a39" stroke="#55795b"/><text x="234" y="254" text-anchor="middle" fill="#e4f3df">WINDOWS x64</text>
       <rect x="312" y="235" width="142" height="28" rx="14" fill="#284a39" stroke="#55795b"/><text x="383" y="254" text-anchor="middle" fill="#e4f3df">LOCAL ANALYSIS</text>
     </g>

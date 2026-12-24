@@ -43,6 +43,8 @@ __pycache__/
 !/src/atlas-icon.png
 !/docs/assets/overview.png
 !/docs/assets/ranking.png
+!/docs/assets/discovery.png
+!/docs/assets/discovery-details.png
 !/docs/assets/technical.png
 !/docs/assets/technical-connections.png
 *.svg

@@ -10,9 +10,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.7/Listening-Atlas-2.7-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.7）</strong></a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.8/Listening-Atlas-2.8-Windows-x64.zip"><strong>⬇ Windows x64 版をダウンロード（v2.8）</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7">リリースノート・SHA-256</a>
+  <a href="https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.8">リリースノート・SHA-256</a>
 </p>
 
 <p align="center">
@@ -20,7 +20,7 @@
   <sub>Microsoft Edge、.NET Framework 4.5 以降、Microsoft Visual C++ Redistributable x64 が必要です。</sub>
 </p>
 
-<img src="docs/assets/overview.png" alt="ダークテーマの聴取概要：聴取時間、履歴数、曲数、日数とお気に入り曲" width="100%">
+<img src="docs/assets/discovery.png" alt="音楽を発掘：5つの発掘モードと根拠つき候補カード、検索、曲名・Webリンク、ローカル印" width="100%">
 
 <p align="center"><sub>実際のアプリ画面。すべての画面例は合成サンプルを使用し、個人データは含みません。</sub></p>
 
@@ -31,9 +31,12 @@
 | **概要** | 総聴取時間、聴取日数、よく聴いた曲、年別・月別の変化、観測された再生傾向 |
 | **曲ランキング** | 期間・年と曲名・アーティストで絞り込み。聴取時間、履歴件数、30秒以上の記録、再聴日数、保存曲を比較 |
 | **嗜好・ジャンル** | アーティストの傾向、年別 Wrapped のジャンル順位、Daylist の選曲理由 |
+| **音楽を発掘** | 長期・通常履歴と推薦・保存を照合。5つの目的別モード、具体的な推薦理由、点数内訳、検索・並べ替え、気になる／保留／除外のローカル管理 |
 | **レコメンド** | Daylist・DJ・Release Radar の推薦枠、保存曲や技術ログ上の再生記録との一致 |
 | **技術ログ** | 最大14種のグラフ（時系列粒度別を含む）で音質推移（日・週・月）、希望値と選択値、OS・回線ごとの設定、接続・出力経路、取得量、遅延・エラーを比較。根拠表・分母・単位・期間も確認 |
 | **資料と定義** | 集計に使ったファイル、対象範囲、指標の意味、未収録や不明な情報の説明 |
+
+<img src="docs/assets/overview.png" alt="聴取の概要と音楽を発掘へのショートカット（合成サンプル）" width="100%">
 
 <table>
   <tr>
@@ -54,6 +57,31 @@
 - 複数のエクスポートを独立したプロファイルとして管理。同じ画面の多重起動を防止。
 - **曲名はSpotifyアプリの曲ページ、隣のWebボタンはHTTPSページへのリンク**です。正規曲IDを確認できない場合はWeb検索のみ。アプリが開けない場合はWebボタンを利用してください。
 
+## 音楽を発掘する（v2.8）
+
+既存レポートHTMLは自動書き換えされません。v2.8の発掘機能を使うには元のZIP（同じ人の3種まで）を新しいプロフィールとして取り込んでください。
+
+**目的から選ぶと、ダウンロード済みの自分のデータに根拠がある候補が並びます。** Spotify の推薦そのものを改変したり、外部のおすすめAPIを使ったりはしません。
+
+| モード | 探すもの |
+| :--- | :--- |
+| ✧ 新規発掘 | 名前と名義の根拠があり、観測範囲の同じ曲IDや同じ曲名・名義との照合で未記録の候補 |
+| ◉ 最近の好みに近い | 同じ未記録候補を、直近30日・90日の名義の聴取記録と推薦との関係で並べ替え |
+| ◇ 探索強め | 聴取記録の少ない名義や複数の出典を重視し、発掘の幅を広げる |
+| ♡ 保存したまま未記録 | 上記候補のうち、保存一覧またはプレイリストに収録されている曲 |
+| ↺ 忘れた名曲 | 既聴の別枠。最後の正の記録から90日以上、正の記録2件以上または保存ありの曲。表示は上位1,000曲まで |
+
+候補を検索・発掘順／推薦イベント数順などに並べ替え、曲名でSpotifyのアプリ用曲ページ、横のWebでHTTPSページを明示的に開けます。カードの優先度は0～100の固定ルール点（確率やジャンルではありません）。名義の偏りを抑える調整もあるため点数の降順そのままとは限りません。「根拠を詳しく見る」で観測事実・点数内訳を確認できます。
+
+<img src="docs/assets/discovery-details.png" alt="発掘候補の詳細：具体的な根拠と観測事実、優先度の点数内訳（合成サンプル）" width="100%">
+
+<p align="center"><sub>匿名合成サンプル。曲名・名義・点数・件数は架空の例です。Spotifyを起動・再生していません。</sub></p>
+
+- **未記録 ≠ 未聴。** Daylist・DJ・Release Radar、保存・プレイリストのIDから候補を作り、長期・通常・技術ログで既存の記録を保守的に確認します。0msや再生時間不明の曲IDも記録ありとして除外し、別表示/分類矛盾のURIは再生と数えず候補から除外します。同名・別ID、名称不足・競合、長期IDの不足は別枠です。曲名・アーティスト・ジャンルを推測補完しません。不明名義の親和性は未観測と表示します。
+- **自分だけのリスト。** 気になる・保留・除外はレポート専用のランダムキーを用い、同じレポートのローカルなブラウザー保存領域に記録。再起動後もその保存領域が利用可能なら保持します。別プロフィールや新規インポートには引き継がず、Spotifyのライブラリ・再生履歴を変更しません。保存機能が無効の場合は画面を開いている間だけ有効です。
+- **簡易検証。** 十分な日付付き推薦と長期聴取記録がある場合、過去の週境界より前の記録のみで候補を並べ、その後7日（UTC）の30秒以上の初記録を、推薦記録数ベースの比較順と同じ候補母集団で比較します。Top10、評価窓の数・分母、比較値を表示。名称不明IDも含めた当時の順位の代理評価で、現行の名称確認済みモードの精度ではありません。3週・5対象未満、破損等は評価不可。拾えた曲が少ない場合、わずかな差だけで優劣は確定できません。因果や将来の的中は保証しません。
+- 発掘機能の安全上限は履歴観測120万行、推薦枠75万、候補ID6万、名称資料30万行。超過時は発掘・評価だけを利用不可にし、他の集計を維持します（ZIP自体の安全上限は別途適用）。
+
 ## 技術ログをもっと読みやすく
 
 技術ログタブは4つのグループに分かれています。v2.7では本文幅を活用し、タイルを幅に応じ1〜3列に配置。時系列グラフは約254pxの固定描画高さと読みやすい文字サイズを保ちます。グラフの区分をクリック（またはキーボード選択）すると、選択ポイントの主な値と件数・分母が更新されます。全区分の内訳・定義・データ表・根拠表は必要なときに展開できます。狭い画面ではグラフ内を横スクロールできます。
@@ -69,7 +97,7 @@
 
 ### 曲の開き方
 
-曲IDが確認できた曲は、**曲名そのものがSpotifyアプリへのリンク**です。右横の小さな **Web** ボタンは同じ曲のHTTPSページへのリンクです。PC・ブラウザー・Spotify側の設定によりアプリに引き継がれる場合もあります。画面右上にレポート作成時のWindowsアプリ登録状況を表示します。登録不明・未登録の場合も曲名とWebを区別し、アプリが開けないときはWebを明示的に選べます。旧版の「曲を開く」モードはv2.7の新規レポートには適用しません（旧HTMLと旧設定はそのまま保持）。
+曲IDが確認できた曲は、**曲名そのものがSpotifyアプリへのリンク**です。右横の小さな **Web** ボタンは同じ曲のHTTPSページへのリンクです。PC・ブラウザー・Spotify側の設定によりアプリに引き継がれる場合もあります。画面右上にレポート作成時のWindowsアプリ登録状況を表示します。登録不明・未登録の場合も曲名とWebを区別し、アプリが開けないときはWebを明示的に選べます。旧版の「曲を開く」モードはv2.7以降の新規レポートには適用しません（旧HTMLと旧設定はそのまま保持）。
 
 ブラウザーに外部アプリの起動確認が表示される場合があります。アプリ起動の成功は追跡せず、時間差の自動フォールバックは行いません。Spotifyの曲ページを開いた後の再生操作はSpotifyアプリ内で行ってください。
 
@@ -77,7 +105,7 @@
 
 ### 1. アプリを準備
 
-[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
+[**Releases の Windows x64 ZIP**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.8) をダウンロードし、ZIP 全体をフォルダーに解凍します。中の **`Listening Atlas.exe`** を起動してください。
 
 | 動作環境 | 要件 |
 | :--- | :--- |
@@ -86,7 +114,7 @@
 | Visual C++ | Microsoft Visual C++ Redistributable **x64 14.51.36247.0 以降**（未導入時は [Microsoft 公式最新版](https://learn.microsoft.com/ja-jp/cpp/windows/latest-supported-vc-redist) を導入） |
 | Python | CPython 3.13.17 を同梱。追加インストール不要 |
 
-GitHub へのログインと、このリポジトリへのアクセス権がダウンロード時に必要です。アプリで Spotify アカウントにログインする必要はありません。
+現行の公開 GitHub リポジトリの Releases から配布ZIPを取得できます。アプリで Spotify アカウントにログインする必要はありません。
 
 ### 2. Spotify のデータを取り寄せる
 
@@ -185,6 +213,8 @@ README のサンプル画面と5画面幅（2048/1320/850/635/375px）・2テー
 ```powershell
 python -B scripts/make_demo.py
 python -B scripts/qa_ui.py
+python -B scripts/qa_discovery.py
+python -B scripts/qa_discovery_scale.py
 ```
 
 再配布時は [第三者コンポーネントの通知](THIRD_PARTY_NOTICES.md)、[第三者ライセンス資料](third-party-notices/)、CPython の元の `runtime/LICENSE.txt` を保持してください。第三者のライセンスはアプリ本体のライセンスを定めるものではありません。
@@ -195,16 +225,17 @@ python -B scripts/qa_ui.py
 
 | バージョン | 主な変更 |
 | :--- | :--- |
-| [**v2.7**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) | 固定高の技術グラフ、広幅に対応した密度の高いタイル、内訳・根拠表の折り畳み、曲名=アプリ／隣Webの固定リンク |
+| [**v2.8**](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.8) | 音楽を発掘・5モード・説明付き固定ルール・別録音/未知の分離・ローカルリスト・過去時点の代理評価 |
+| [v2.7](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) | 固定高の技術グラフ、広幅に対応した密度の高いタイル、内訳・根拠表の折り畳み、曲名=アプリ／隣Webの固定リンク |
 | [v2.6](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.6) | 技術データ最大14グラフ・31根拠表（ログに応じて変動）、日週月の推移、回線・出力、Spotifyアプリ／Webリンクの選択 |
 | [v2.5](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.5) | 長期ストリーミング履歴ZIP対応、3種インポート、重複加算防止、年別分析、曲URI、観測された再生行動、JST |
-| [v2.4](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.4) | 年別 Wrapped と本人提供画面を根拠別に扱うジャンル補完、第三者通知付き Windows x64 配布 |
+| [v2.4](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.4) | 年別 Wrapped と利用者がローカルで指定した資料を根拠別に扱うジャンル補完、第三者通知付き Windows x64 配布 |
 | v2.3 | ランチャー・同一レポートの多重起動防止、プロファイル分離 |
 | v2.2 | 独自アイコン、複数年の Wrapped に対応 |
 
-**v2.7 配布ファイル**: [Listening-Atlas-2.7-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.7/Listening-Atlas-2.7-Windows-x64.zip)
+**v2.8 配布ファイル**: [Listening-Atlas-2.8-Windows-x64.zip](https://github.com/Taichi2005/Listening-Atlas/releases/download/v2.8/Listening-Atlas-2.8-Windows-x64.zip)
 
-配布ZIPのサイズとSHA-256は [v2.7 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.7) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
+配布ZIPのサイズとSHA-256は [v2.8 リリースノート](https://github.com/Taichi2005/Listening-Atlas/releases/tag/v2.8) で確認できます。Windows x64 と Visual C++ 再頒布可能パッケージの動作要件は前版と同じです。
 
 v2.6以前のZIPは従来のReleaseに保存されています。
 
